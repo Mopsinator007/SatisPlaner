@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Satisfactory Planner</title>
+<meta name="claude:search" content="Top-down Satisfactory factory planner. Place miners, smelters, assemblers, splitters and mergers, connect belts, set overclocking, and see power and material totals. Similar to Satisfactory Modeler.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#12141a;--pn:#1b1e27;--ln:#2c3140;--tx:#e6e8ee;--mu:#8b92a5;--ac:#f5a623;--bad:#ff5d5d;--ok:#4cd98a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:13px system-ui,sans-serif}
+#app{display:grid;grid-template-columns:250px 1fr 300px;grid-template-rows:44px 1fr;height:100%}
+#top{grid-column:1/4;display:flex;gap:8px;align-items:center;padding:0 10px;background:var(--pn);border-bottom:1px solid var(--ln)}
+#top b{color:var(--ac);font-size:15px;margin-right:8px}
+button,select,input{background:#262a37;color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:5px 8px;font:inherit}
+button{cursor:pointer}button:hover,button.on{border-color:var(--ac)}button.on{color:var(--ac)}
+.side{background:var(--pn);overflow:auto;padding:8px}
+#L{border-right:1px solid var(--ln)}#R{border-left:1px solid var(--ln)}
+h4{margin:10px 0 5px;color:var(--ac);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.pb{width:100%;box-sizing:border-box;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;background:#262a37;border:1px solid var(--ln);border-radius:6px;padding:4px 8px;cursor:grab;user-select:none}.pb:hover{border-color:var(--ac)}
+#rad{position:absolute;z-index:20;width:0;height:0}#rad .dot{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--ac);pointer-events:none}#rad .ring{position:absolute;width:176px;height:176px;margin:-88px;border-radius:50%;border:1px dashed #f5a62377;pointer-events:none}
+.rp,.ri{background:var(--pn);border:1px solid var(--ac);box-shadow:0 4px 14px #000a;cursor:pointer;user-select:none;white-space:nowrap}.rp{position:absolute;transform:translate(-50%,-50%);border-radius:14px;padding:4px 12px}.fly{max-height:320px;overflow:auto;position:absolute;display:flex;flex-direction:column;gap:2px}.ri{flex:none;width:170px;box-sizing:border-box;border-radius:6px;padding:4px 9px}.rp.hot,.ri.hot{background:var(--ac);color:#12141a}
+.mini{padding:3px 6px;font-size:11px}
+.pal i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+#cv{width:100%;height:100%;display:block;cursor:grab}
+#cw{position:relative;overflow:hidden}
+table{width:100%;border-collapse:collapse}td{padding:2px 3px;border-bottom:1px solid var(--ln)}td:last-child{text-align:right}
+.bad{color:var(--bad)}.ok{color:var(--ok)}.mu{color:var(--mu)}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0}.row>*{flex:1}
+#cm{display:none;position:absolute;z-index:9;background:var(--pn);border:1px solid var(--ac);border-radius:8px;padding:4px;min-width:190px;max-height:75%;overflow:auto;box-shadow:0 8px 24px #000a}#cm div{padding:4px 8px;border-radius:5px;cursor:pointer}#cm div:hover{background:#2b3042}#cm .mh{color:var(--ac);font-size:10px;text-transform:uppercase;cursor:default;margin-top:3px}#cm .mh:hover{background:none}
+#hint{position:absolute;left:10px;bottom:8px;color:var(--mu);background:#12141acc;padding:4px 8px;border-radius:6px;pointer-events:none}
+@media(max-width:800px){#app{grid-template-columns:1fr;grid-template-rows:44px 55vh auto auto}#top{grid-column:1}#L{order:3}#R{order:4}}
+#lgw{margin-left:auto;display:flex;gap:2px}#lgw button{padding:3px 8px}
+.sg{display:flex;align-items:center;gap:6px;width:100%;text-align:left;margin-bottom:3px;padding:4px 6px}.sg.mini{width:auto;flex:1;justify-content:center}.sg img{flex:none}
+.nh{margin:8px 0 3px;color:var(--mu);font-size:11px}.nh.bad{color:var(--bad)}.nh img{vertical-align:middle}
+#bom table td:last-child{font-variant-numeric:tabular-nums}
+#cm{min-width:280px}
+#hint{max-width:calc(100% - 20px);box-sizing:border-box}
+.pb{flex-wrap:wrap}.pb span:first-child{min-width:0}.pb span:last-child{white-space:nowrap;flex:none;margin-left:auto;padding-left:6px}
+#sel table,#sel b{color:var(--tx)}
+#L .row>input{min-width:0}#L .row>span.mu{flex:none;white-space:nowrap}
+</style></head><body>
+<div id="app">
+<div id="top"><b data-i="app">⚙ Satisfactory Planner</b>
+<button id="tS" class="on" data-i="select">Select</button><button id="tC" data-i="connect">Connect belt</button>
+<span data-i="belt">Belt</span> <select id="bt"></select>
+<button id="del" data-i="del">Delete</button><button id="un" data-i="undo">↶ Undo</button><button id="rd" data-i="redo">↷ Redo</button><button id="ab" data-i="autobelts" data-ti="autobelts_t" title="Set every belt to the smallest tier that fits its load">Auto belts</button><button id="fv" data-i="fit">Fit view</button><button id="bs">Belts</button><button id="clr" data-i="clear">Clear</button><button id="ex" data-i="exp">Export</button><button id="im" data-i="imp">Import</button>
+<span id="lgw" title="Sprache / Language"><button class="mini" data-l="en">EN</button><button class="mini" data-l="de">DE</button></span></div>
+<div id="L" class="side"><h4 data-i="h_bld">Buildings</h4><div class="pal" id="pal"></div>
+<h4 data-i="h_calc">Auto calculator</h4>
+<select id="ci" style="width:100%"></select>
+<div class="row"><input id="cr" type="number" value="60" min="0.1"><span class="mu" data-i="per_min">items / min</span></div>
+<div class="row"><select id="cmk"></select></div><div class="row"><select id="cpu"></select></div><div class="row"><select id="clay"></select></div><div class="row"><select id="cmx"></select></div><div class="row"><span class="mu" data-i="sl_lbl">Somersloops</span><input id="csl" type="number" min="0" step="1" value="0"></div><label class="row" style="justify-content:flex-start;gap:6px"><input id="cuc" type="checkbox" checked style="flex:none"><span data-i="exact">Underclock to exact rate</span></label><div class="row"><button id="cg" data-i="calc_go">Calculate chain</button><button id="cb" class="on" data-i="build_go">Build in planner</button></div><div id="co" style="margin-top:6px"></div></div>
+<div id="cw"><canvas id="cv"></canvas><div id="cm"></div><div id="hint" data-i="hint"></div></div>
+<div id="R" class="side"><h4 data-i="h_sel">Selected</h4><div id="sel" class="mu">Nothing selected</div>
+<h4 data-i="h_next">Next steps</h4><div id="nx"></div>
+<h4 data-i="h_build">Build materials</h4><div id="bom"></div>
+<h4 data-i="h_pow">Power</h4><div id="pw"></div><h4 data-i="h_bal">Item balance (nominal)</h4><div id="bal"></div></div>
+</div>
+<script>
+const I={"ironore":"Iron Ore","copperore":"Copper Ore","limestone":"Limestone","coal":"Coal","catore":"Caterium Ore","crude":"Crude Oil","water":"Water","sulfur":"Sulfur","quartz":"Raw Quartz","bauxite":"Bauxite","uranium":"Uranium","sam":"SAM","nitrogen":"Nitrogen Gas","wood":"Wood","leaves":"Leaves","mycelia":"Mycelia","hog":"Hog Remains","spitter":"Plasma Spitter Remains","stinger":"Stinger Remains","hatcher":"Hatcher Remains","slugb":"Blue Power Slug","slugy":"Yellow Power Slug","slugp":"Purple Power Slug","uwaste":"Uranium Waste","pwaste":"Plutonium Waste","resin":"Polymer Resin","hor":"Heavy Oil Residue","iron":"Iron Ingot","copper":"Copper Ingot","cat":"Caterium Ingot","steel":"Steel Ingot","alingot":"Aluminum Ingot","plate":"Iron Plate","rod":"Iron Rod","screw":"Screw","wire":"Wire","cable":"Cable","concrete":"Concrete","sheet":"Copper Sheet","qw":"Quickwire","beam":"Steel Beam","pipe":"Steel Pipe","silica":"Silica","qcrystal":"Quartz Crystal","cpowder":"Copper Powder","alcasing":"Aluminum Casing","canister":"Empty Canister","tank":"Empty Fluid Tank","rebar":"Iron Rebar","rsam":"Reanimated SAM","trigon":"Ficsite Trigon","biofuel":"Solid Biofuel","biomass":"Biomass","protein":"Alien Protein","dna":"Alien DNA Capsule","shard":"Power Shard","rip":"Reinforced Iron Plate","rotor":"Rotor","stator":"Stator","mf":"Modular Frame","eib":"Encased Industrial Beam","motor":"Motor","cb":"Circuit Board","sp":"Smart Plating","vf":"Versatile Framework","aw":"Automated Wiring","bpowder":"Black Powder","compcoal":"Compacted Coal","fabric":"Fabric","nobelisk":"Nobelisk","gasnob":"Gas Nobelisk","pulsenob":"Pulse Nobelisk","clusternob":"Cluster Nobelisk","stunrebar":"Stun Rebar","shatrebar":"Shatter Rebar","ammo":"Rifle Ammo","homing":"Homing Rifle Ammo","ailim":"AI Limiter","alclad":"Alclad Aluminum Sheet","sink":"Heat Sink","emcr":"Electromagnetic Control Rod","mfg":"Magnetic Field Generator","ads":"Assembly Director System","pucell":"Encased Plutonium Cell","pcc":"Pressure Conversion Cube","comp":"Computer","hmf":"Heavy Modular Frame","modeng":"Modular Engine","acu":"Adaptive Control Unit","osc":"Crystal Oscillator","hsc":"High-Speed Connector","super":"Supercomputer","rcu":"Radio Control Unit","turbomotor":"Turbo Motor","thrust":"Thermal Propulsion Rocket","nukenob":"Nuke Nobelisk","exprebar":"Explosive Rebar","turboammo":"Turbo Rifle Ammo","gasfilter":"Gas Filter","iodine":"Iodine-Infused Filter","fluct":"SAM Fluctuator","urod":"Uranium Fuel Rod","prod":"Plutonium Fuel Rod","scell":"Singularity Cell","warp":"Ballistic Warp Drive","plastic":"Plastic","rubber":"Rubber","fuel":"Fuel","petcoke":"Petroleum Coke","turbo":"Turbofuel","biofluid":"Liquid Biofuel","alsol":"Alumina Solution","alscrap":"Aluminum Scrap","sulfacid":"Sulfuric Acid","powder":"Smokeless Powder","ionfuel":"Ionized Fuel","pwater":"Packaged Water","palsol":"Packaged Alumina Solution","poil":"Packaged Oil","pfuel":"Packaged Fuel","phor":"Packaged Heavy Oil Residue","pbio":"Packaged Liquid Biofuel","pturbo":"Packaged Turbofuel","psulf":"Packaged Sulfuric Acid","pnitro":"Packaged Nitrogen Gas","pnitric":"Packaged Nitric Acid","procket":"Packaged Rocket Fuel","pion":"Packaged Ionized Fuel","battery":"Battery","cooling":"Cooling System","fmf":"Fused Modular Frame","nitric":"Nitric Acid","nfu":"Non-Fissile Uranium","ucell":"Encased Uranium Cell","rocket":"Rocket Fuel","sculpt":"Biochemical Sculptor","pellet":"Plutonium Pellet","diamond":"Diamonds","dmc":"Dark Matter Crystal","pasta":"Nuclear Pasta","ficsonium":"Ficsonium","epm":"Excited Photonic Matter","dmr":"Dark Matter Residue","ficsite":"Ficsite Ingot","tcrystal":"Time Crystal","nqp":"Neural-Quantum Processor","superpos":"Superposition Oscillator","aies":"AI Expansion Server","ficrod":"Ficsonium Fuel Rod"};
+const RAW=['ironore','copperore','limestone','coal','catore','sulfur','quartz','bauxite','uranium','sam'];
+const MINED=[...RAW,'crude','water','nitrogen'];
+const R={"iron":["Iron Ingot","smelter",60,{"ironore":30},{"iron":30}],"copper":["Copper Ingot","smelter",60,{"copperore":30},{"copper":30}],"cat":["Caterium Ingot","smelter",60,{"catore":45},{"cat":15}],"steel":["Steel Ingot","foundry",60,{"ironore":45,"coal":45},{"steel":45}],"alingot":["Aluminum Ingot","foundry",60,{"alscrap":90,"silica":75},{"alingot":60}],"plate":["Iron Plate","constructor",60,{"iron":30},{"plate":20}],"rod":["Iron Rod","constructor",60,{"iron":15},{"rod":15}],"screw":["Screw","constructor",60,{"rod":10},{"screw":40}],"wire":["Wire","constructor",60,{"copper":15},{"wire":30}],"cable":["Cable","constructor",60,{"wire":60},{"cable":30}],"concrete":["Concrete","constructor",60,{"limestone":45},{"concrete":15}],"sheet":["Copper Sheet","constructor",60,{"copper":20},{"sheet":10}],"qw":["Quickwire","constructor",60,{"cat":12},{"qw":60}],"beam":["Steel Beam","constructor",60,{"steel":60},{"beam":15}],"pipe":["Steel Pipe","constructor",60,{"steel":30},{"pipe":20}],"silica":["Silica","constructor",60,{"quartz":22.5},{"silica":37.5}],"qcrystal":["Quartz Crystal","constructor",60,{"quartz":37.5},{"qcrystal":22.5}],"cpowder":["Copper Powder","constructor",60,{"copper":300},{"cpowder":50}],"alcasing":["Aluminum Casing","constructor",60,{"alingot":90},{"alcasing":60}],"canister":["Empty Canister","constructor",60,{"plastic":30},{"canister":60}],"tank":["Empty Fluid Tank","constructor",60,{"alingot":60},{"tank":60}],"rebar":["Iron Rebar","constructor",60,{"rod":15},{"rebar":15}],"rsam":["Reanimated SAM","constructor",60,{"sam":120},{"rsam":30}],"trigon":["Ficsite Trigon","constructor",60,{"ficsite":10},{"trigon":30}],"biofuel":["Solid Biofuel","constructor",60,{"biomass":120},{"biofuel":60}],"biomass":["Biomass (Wood)","constructor",60,{"wood":60},{"biomass":300}],"bioL":["Biomass (Leaves)","constructor",60,{"leaves":120},{"biomass":60}],"bioM":["Biomass (Mycelia)","constructor",60,{"mycelia":15},{"biomass":150}],"bioP":["Biomass (Alien Protein)","constructor",60,{"protein":15},{"biomass":1500}],"protein":["Alien Protein (Hog)","constructor",60,{"hog":20},{"protein":20}],"pSpit":["Alien Protein (Spitter)","constructor",60,{"spitter":20},{"protein":20}],"pSting":["Alien Protein (Stinger)","constructor",60,{"stinger":20},{"protein":20}],"pHatch":["Alien Protein (Hatcher)","constructor",60,{"hatcher":20},{"protein":20}],"dna":["Alien DNA Capsule","constructor",60,{"protein":10},{"dna":10}],"shard":["Power Shard (Blue Slug)","constructor",60,{"slugb":7.5},{"shard":7.5}],"shY":["Power Shard (Yellow Slug)","constructor",60,{"slugy":5},{"shard":10}],"shP":["Power Shard (Purple Slug)","constructor",60,{"slugp":2.5},{"shard":12.5}],"rip":["Reinforced Iron Plate","assembler",60,{"plate":30,"screw":60},{"rip":5}],"rotor":["Rotor","assembler",60,{"rod":20,"screw":100},{"rotor":4}],"stator":["Stator","assembler",60,{"pipe":15,"wire":40},{"stator":5}],"mf":["Modular Frame","assembler",60,{"rip":3,"rod":12},{"mf":2}],"eib":["Encased Industrial Beam","assembler",60,{"beam":18,"concrete":36},{"eib":6}],"motor":["Motor","assembler",60,{"rotor":10,"stator":10},{"motor":5}],"cb":["Circuit Board","assembler",60,{"sheet":15,"plastic":30},{"cb":7.5}],"sp":["Smart Plating","assembler",60,{"rip":2,"rotor":2},{"sp":2}],"vf":["Versatile Framework","assembler",60,{"mf":2.5,"beam":30},{"vf":5}],"aw":["Automated Wiring","assembler",60,{"stator":2.5,"cable":50},{"aw":2.5}],"bpowder":["Black Powder","assembler",60,{"coal":15,"sulfur":15},{"bpowder":30}],"compcoal":["Compacted Coal","assembler",60,{"coal":25,"sulfur":25},{"compcoal":25}],"fabric":["Fabric","assembler",60,{"mycelia":15,"biomass":75},{"fabric":15}],"nobelisk":["Nobelisk","assembler",60,{"bpowder":20,"pipe":20},{"nobelisk":10}],"gasnob":["Gas Nobelisk","assembler",60,{"nobelisk":5,"biomass":50},{"gasnob":5}],"pulsenob":["Pulse Nobelisk","assembler",60,{"nobelisk":5,"osc":1},{"pulsenob":5}],"clusternob":["Cluster Nobelisk","assembler",60,{"nobelisk":7.5,"powder":10},{"clusternob":2.5}],"stunrebar":["Stun Rebar","assembler",60,{"rebar":10,"qw":50},{"stunrebar":10}],"shatrebar":["Shatter Rebar","assembler",60,{"rebar":10,"quartz":15},{"shatrebar":5}],"ammo":["Rifle Ammo","assembler",60,{"sheet":15,"powder":10},{"ammo":75}],"homing":["Homing Rifle Ammo","assembler",60,{"ammo":50,"hsc":2.5},{"homing":25}],"ailim":["AI Limiter","assembler",60,{"sheet":25,"qw":100},{"ailim":5}],"alclad":["Alclad Aluminum Sheet","assembler",60,{"alingot":30,"copper":10},{"alclad":30}],"sink":["Heat Sink","assembler",60,{"alclad":37.5,"sheet":22.5},{"sink":7.5}],"emcr":["Electromagnetic Control Rod","assembler",60,{"stator":6,"ailim":4},{"emcr":4}],"mfg":["Magnetic Field Generator","assembler",60,{"vf":2.5,"emcr":1},{"mfg":1}],"ads":["Assembly Director System","assembler",60,{"acu":1.5,"super":0.75},{"ads":0.75}],"pucell":["Encased Plutonium Cell","assembler",60,{"pellet":10,"concrete":20},{"pucell":5}],"pcc":["Pressure Conversion Cube","assembler",60,{"fmf":1,"rcu":2},{"pcc":1}],"comp":["Computer","manufacturer",60,{"cb":10,"cable":20,"plastic":40},{"comp":2.5}],"hmf":["Heavy Modular Frame","manufacturer",60,{"mf":10,"pipe":40,"eib":10,"screw":240},{"hmf":2}],"modeng":["Modular Engine","manufacturer",60,{"motor":2,"rubber":15,"sp":2},{"modeng":1}],"acu":["Adaptive Control Unit","manufacturer",60,{"aw":5,"cb":5,"hmf":1,"comp":2},{"acu":1}],"osc":["Crystal Oscillator","manufacturer",60,{"qcrystal":18,"cable":14,"rip":2.5},{"osc":1}],"hsc":["High-Speed Connector","manufacturer",60,{"qw":210,"cable":37.5,"cb":3.75},{"hsc":3.75}],"super":["Supercomputer","manufacturer",60,{"comp":7.5,"ailim":3.75,"hsc":5.625,"plastic":52.5},{"super":1.875}],"rcu":["Radio Control Unit","manufacturer",60,{"alcasing":40,"osc":1.25,"comp":2.5},{"rcu":2.5}],"turbomotor":["Turbo Motor","manufacturer",60,{"cooling":7.5,"rcu":3.75,"motor":7.5,"rubber":45},{"turbomotor":1.875}],"thrust":["Thermal Propulsion Rocket","manufacturer",60,{"modeng":2.5,"turbomotor":1,"cooling":3,"fmf":1},{"thrust":1}],"nukenob":["Nuke Nobelisk","manufacturer",60,{"nobelisk":2.5,"ucell":10,"powder":5,"ailim":3},{"nukenob":0.5}],"exprebar":["Explosive Rebar","manufacturer",60,{"rebar":10,"powder":10,"pipe":10},{"exprebar":5}],"turboammo":["Turbo Rifle Ammo","manufacturer",60,{"ammo":125,"alcasing":15,"pturbo":15},{"turboammo":250}],"gasfilter":["Gas Filter","manufacturer",60,{"coal":37.5,"rubber":15,"fabric":15},{"gasfilter":7.5}],"iodine":["Iodine-Infused Filter","manufacturer",60,{"gasfilter":3.75,"qw":30,"alcasing":3.75},{"iodine":3.75}],"fluct":["SAM Fluctuator","manufacturer",60,{"rsam":60,"wire":50,"pipe":30},{"fluct":10}],"urod":["Uranium Fuel Rod","manufacturer",60,{"ucell":20,"eib":1.2,"emcr":2},{"urod":0.4}],"prod":["Plutonium Fuel Rod","manufacturer",60,{"pucell":7.5,"beam":4.5,"emcr":1.5,"sink":2.5},{"prod":0.25}],"scell":["Singularity Cell","manufacturer",60,{"pasta":1,"dmc":20,"plate":100,"concrete":200},{"scell":10}],"warp":["Ballistic Warp Drive","manufacturer",60,{"thrust":1,"scell":5,"superpos":2,"dmc":40},{"warp":1}],"plastic":["Plastic","refinery",60,{"crude":30},{"plastic":20,"hor":10}],"rubber":["Rubber","refinery",60,{"crude":30},{"rubber":20,"hor":20}],"fuel":["Fuel","refinery",60,{"crude":60},{"fuel":40,"resin":30}],"resfuel":["Residual Fuel","refinery",60,{"hor":60},{"fuel":40}],"resplastic":["Residual Plastic","refinery",60,{"resin":60,"water":20},{"plastic":20}],"resrubber":["Residual Rubber","refinery",60,{"resin":40,"water":40},{"rubber":20}],"petcoke":["Petroleum Coke","refinery",60,{"hor":40},{"petcoke":120}],"turbo":["Turbofuel","refinery",60,{"fuel":22.5,"compcoal":15},{"turbo":18.75}],"biofluid":["Liquid Biofuel","refinery",60,{"biofuel":90,"water":45},{"biofluid":60}],"alsol":["Alumina Solution","refinery",60,{"bauxite":120,"water":180},{"alsol":120,"silica":50}],"alscrap":["Aluminum Scrap","refinery",60,{"alsol":240,"coal":120},{"alscrap":360,"water":120}],"sulfacid":["Sulfuric Acid","refinery",60,{"sulfur":50,"water":50},{"sulfacid":50}],"powder":["Smokeless Powder","refinery",60,{"bpowder":20,"hor":10},{"powder":20}],"ionfuel":["Ionized Fuel","refinery",60,{"rocket":40,"shard":2.5},{"ionfuel":40,"compcoal":5}],"pwater":["Packaged Water","packager",60,{"water":60,"canister":60},{"pwater":60}],"palsol":["Packaged Alumina Solution","packager",60,{"alsol":120,"canister":120},{"palsol":120}],"poil":["Packaged Oil","packager",60,{"crude":30,"canister":30},{"poil":30}],"pfuel":["Packaged Fuel","packager",60,{"fuel":40,"canister":40},{"pfuel":40}],"phor":["Packaged Heavy Oil Residue","packager",60,{"hor":30,"canister":30},{"phor":30}],"pbio":["Packaged Liquid Biofuel","packager",60,{"biofluid":40,"canister":40},{"pbio":40}],"pturbo":["Packaged Turbofuel","packager",60,{"turbo":20,"canister":20},{"pturbo":20}],"psulf":["Packaged Sulfuric Acid","packager",60,{"sulfacid":40,"canister":40},{"psulf":40}],"pnitro":["Packaged Nitrogen Gas","packager",60,{"nitrogen":240,"tank":60},{"pnitro":60}],"pnitric":["Packaged Nitric Acid","packager",60,{"nitric":30,"tank":30},{"pnitric":30}],"procket":["Packaged Rocket Fuel","packager",60,{"rocket":120,"tank":60},{"procket":60}],"pion":["Packaged Ionized Fuel","packager",60,{"ionfuel":80,"tank":40},{"pion":40}],"battery":["Battery","blender",60,{"sulfacid":50,"alsol":40,"alcasing":20},{"battery":20,"water":30}],"cooling":["Cooling System","blender",60,{"sink":12,"rubber":12,"water":30,"nitrogen":150},{"cooling":6}],"fmf":["Fused Modular Frame","blender",60,{"hmf":1.5,"alcasing":75,"nitrogen":37.5},{"fmf":1.5}],"nitric":["Nitric Acid","blender",60,{"nitrogen":120,"water":30,"plate":10},{"nitric":30}],"nfu":["Non-Fissile Uranium","blender",60,{"uwaste":37.5,"silica":25,"nitric":15,"sulfacid":15},{"nfu":50,"water":15}],"ucell":["Encased Uranium Cell","blender",60,{"uranium":50,"concrete":15,"sulfacid":40},{"ucell":25,"sulfacid":10}],"rocket":["Rocket Fuel","blender",60,{"turbo":60,"nitric":10},{"rocket":100,"compcoal":10}],"sculpt":["Biochemical Sculptor","blender",60,{"ads":0.5,"trigon":40,"water":10},{"sculpt":2}],"pellet":["Plutonium Pellet","accel",60,{"nfu":100,"uwaste":25},{"pellet":30}],"diamond":["Diamonds","accel",60,{"coal":600},{"diamond":30}],"dmc":["Dark Matter Crystal","accel",60,{"diamond":30,"dmr":150},{"dmc":30}],"pasta":["Nuclear Pasta","accel",60,{"cpowder":100,"pcc":0.5},{"pasta":0.5}],"ficsonium":["Ficsonium","accel",60,{"pwaste":10,"scell":10,"dmr":200},{"ficsonium":10}],"epm":["Excited Photonic Matter","converter",60,{},{"epm":200}],"dmr":["Dark Matter Residue","converter",60,{"rsam":50},{"dmr":100}],"ficsite":["Ficsite Ingot (Iron)","converter",60,{"rsam":40,"iron":240},{"ficsite":10}],"ficAl":["Ficsite Ingot (Aluminum)","converter",60,{"rsam":60,"alingot":120},{"ficsite":30}],"ficCat":["Ficsite Ingot (Caterium)","converter",60,{"rsam":45,"cat":60},{"ficsite":15}],"tcrystal":["Time Crystal","converter",60,{"diamond":12},{"tcrystal":6}],"nqp":["Neural-Quantum Processor","encoder",60,{"tcrystal":15,"super":3,"trigon":45,"epm":75},{"nqp":3,"dmr":75}],"superpos":["Superposition Oscillator","encoder",60,{"dmc":30,"osc":5,"alclad":45,"epm":125},{"superpos":5,"dmr":125}],"aies":["AI Expansion Server","encoder",60,{"mfg":4,"nqp":4,"superpos":4,"epm":100},{"aies":4,"dmr":100}],"synshard":["Synthetic Power Shard","encoder",60,{"tcrystal":12,"dmc":18,"qcrystal":60,"epm":60},{"shard":5,"dmr":60}],"ficrod":["Ficsonium Fuel Rod","encoder",60,{"ficsonium":5,"emcr":5,"trigon":100,"epm":50},{"ficrod":2.5,"dmr":50}]};
+// generators: [MW, fuel per min, water per min, waste per min]
+const GF={bio:[30,{biofuel:4,biomass:10,wood:18,pbio:2.4}],gen:[75,{coal:15,compcoal:7.143,petcoke:25},45],fuel:[250,{fuel:20,turbo:7.5,biofluid:20,rocket:4.167,ionfuel:3}],geo:[200,{}],nuke:[2500,{urod:.2,prod:.1,ficrod:1},240,{urod:['uwaste',10],prod:['pwaste',1]}],apa:[500,{}]};
+const isG=t=>Object.hasOwn(GF,t),EX=t=>t=='miner'||t=='extr'||t=='well',OPT=t=>t=='miner'?RAW:t=='extr'?['crude','water']:['nitrogen','crude','water'];
+const B={miner:{n:'Miner',p:5,c:'#c9893a'},extr:{n:'Water / Oil Extractor',p:20,c:'#3a9bc9'},smelter:{n:'Smelter',p:4,c:'#d9663a'},foundry:{n:'Foundry',p:16,c:'#d9663a'},
+constructor:{n:'Constructor',p:4,c:'#5b8def'},assembler:{n:'Assembler',p:15,c:'#7a6cf0'},manufacturer:{n:'Manufacturer',p:55,c:'#b05cf0'},refinery:{n:'Refinery',p:30,c:'#3ab59b'},
+gen:{n:'Coal Generator',p:-75,c:'#e0b43a'},
+well:{n:'Resource Well',p:150,c:'#3a9bc9'},packager:{n:'Packager',p:10,c:'#c97ab0'},blender:{n:'Blender',p:75,c:'#3ab59b'},accel:{n:'Particle Accelerator',p:1000,c:'#e05c8a'},converter:{n:'Converter',p:250,c:'#d95cc0'},encoder:{n:'Quantum Encoder',p:1000,c:'#9a5cf0'},
+bio:{n:'Biomass Burner',p:-30,c:'#7ab54a'},fuel:{n:'Fuel Generator',p:-250,c:'#e07a3a'},geo:{n:'Geothermal Generator',p:-200,c:'#e05a4a'},nuke:{n:'Nuclear Power Plant',p:-2500,c:'#8ae04a'},apa:{n:'Alien Power Augmenter',p:-500,c:'#b08af0'},stor:{n:'Storage Container',p:0,c:'#c9b03a'},istor:{n:'Industrial Storage',p:0,c:'#e0c94a'},split:{n:'Splitter',p:0,c:'#8b92a5'},merge:{n:'Merger',p:0,c:'#8b92a5'}};
+function PASS(t){return t=='split'||t=='merge'||t=='stor'||t=='istor'}
+const SLOTS={stor:24,istor:48};
+const MP=[5,15,45],MR=[60,120,240],BELT=[60,120,270,480,780,1200],PUR={0.5:'Impure ×0.5',1:'Normal ×1',2:'Pure ×2'};
+const defR=t=>t=='miner'?'ironore':t=='extr'?'crude':t=='well'?'nitrogen':isG(t)?Object.keys(GF[t][1])[0]||'':Object.keys(R).find(k=>R[k][1]==t);
+// ===== language (EN / DE) + extra data =====
+Object.assign(I,{pminer:'Portable Miner',sloop:'Somersloop'});
+const I_EN={...I};
+const ID={ironore:'Eisenerz',copperore:'Kupfererz',limestone:'Kalkstein',coal:'Kohle',catore:'Cateriumerz',crude:'Rohöl',water:'Wasser',sulfur:'Schwefel',quartz:'Rohquarz',bauxite:'Bauxit',uranium:'Uran',sam:'SAM',nitrogen:'Stickstoffgas',wood:'Holz',leaves:'Blätter',mycelia:'Myzelium',hog:'Keiler-Überreste',spitter:'Spucker-Überreste',stinger:'Stecher-Überreste',hatcher:'Krabbenbrüter-Überreste',slugb:'Blaue Elektroschnecke',slugy:'Gelbe Elektroschnecke',slugp:'Violette Elektroschnecke',uwaste:'Uran-Abfall',pwaste:'Plutonium-Abfall',resin:'Polymerharz',hor:'Schwerölrückstand',iron:'Eisenbarren',copper:'Kupferbarren',cat:'Cateriumbarren',steel:'Stahlbarren',alingot:'Aluminiumbarren',plate:'Eisenplatte',rod:'Eisenstange',screw:'Schrauben',wire:'Draht',cable:'Kabel',concrete:'Beton',sheet:'Kupferblech',qw:'Turbodraht',beam:'Stahlträger',pipe:'Stahlrohr',silica:'Quarzsand',qcrystal:'Quarzkristall',cpowder:'Kupferpulver',alcasing:'Aluminiumgehäuse',canister:'Leerer Kanister',tank:'Leerer Flüssigkeitstank',rebar:'Armierungsbolzen',rsam:'Reanimierte SAM',trigon:'Ficsit-Trigon',biofuel:'Fester Biotreibstoff',biomass:'Biomasse',protein:'Alien-Protein',dna:'Alien-DNA-Kapsel',shard:'Energiefragment',rip:'Verstärkte Eisenplatte',rotor:'Rotor',stator:'Stator',mf:'Modularer Rahmen',eib:'Stahlbetonträger',motor:'Motor',cb:'Platine',sp:'Intelligente Beschichtung',vf:'Mehrzweckgerüst',aw:'Automatische Verkabelung',bpowder:'Schwarzpulver',compcoal:'Verdichtete Kohle',fabric:'Gewebe',nobelisk:'Nobelisk',gasnob:'Gas-Nobelisk',pulsenob:'Impuls-Nobelisk',clusternob:'Splitter-Nobelisk',stunrebar:'Betäubungsbolzen',shatrebar:'Splitterbolzen',ammo:'Gewehrmunition',homing:'Zielsuch-Gewehrmunition',ailim:'KI-Begrenzer',alclad:'Alclad-Aluminiumplatte',sink:'Kühlkörper',emcr:'Elektromagnetische Steuerstange',mfg:'Magnetfeld-Generator',ads:'Montage-Leitsystem',pucell:'Ummantelte Plutoniumzelle',pcc:'Druckumwandlungswürfel',comp:'Computer',hmf:'Schwerer modularer Rahmen',modeng:'Modularer Motor',acu:'Adaptive Steuereinheit',osc:'Quarzoszillator',hsc:'Highspeed-Anschluss',super:'Supercomputer',rcu:'Funksteuerungseinheit',turbomotor:'Turbomotor',thrust:'Thermaler Raketenantrieb',nukenob:'Nuklear-Nobelisk',exprebar:'Explosionsbolzen',turboammo:'Turbo-Gewehrmunition',gasfilter:'Gasfilter',iodine:'Jodfilter',fluct:'SAM-Fluktuator',urod:'Uranbrennstab',prod:'Plutoniumbrennstab',scell:'Singularitätszelle',warp:'Ballistischer Warpantrieb',plastic:'Kunststoff',rubber:'Gummi',fuel:'Treibstoff',petcoke:'Petrolkoks',turbo:'Turbotreibstoff',biofluid:'Flüssiger Biotreibstoff',alsol:'Aluminiumoxidlösung',alscrap:'Aluminiumschrott',sulfacid:'Schwefelsäure',powder:'Rauchschwaches Pulver',ionfuel:'Ionisierter Treibstoff',pwater:'Abgefülltes Wasser',palsol:'Abgefüllte Aluminiumoxidlösung',poil:'Abgefülltes Öl',pfuel:'Abgefüllter Treibstoff',phor:'Abgefüllter Schwerölrückstand',pbio:'Abgefüllter flüssiger Biotreibstoff',pturbo:'Abgefüllter Turbotreibstoff',psulf:'Abgefüllte Schwefelsäure',pnitro:'Abgefülltes Stickstoffgas',pnitric:'Abgefüllte Salpetersäure',procket:'Abgefüllter Raketentreibstoff',pion:'Abgefüllter Ionisierter Treibstoff',battery:'Batterie',cooling:'Kühlsystem',fmf:'Verschmolzener modularer Rahmen',nitric:'Salpetersäure',nfu:'Unspaltbares Uran',ucell:'Ummantelte Uranzelle',rocket:'Raketentreibstoff',sculpt:'Biochemischer Modellierer',pellet:'Plutoniumpellet',diamond:'Diamanten',dmc:'Dunkle-Materie-Kristall',pasta:'Nukleare Pasta',ficsonium:'Ficsonium',epm:'Angeregte Photonische Materie',dmr:'Dunkle-Materie-Rückstand',ficsite:'Ficsit-Barren',tcrystal:'Zeitkristall',nqp:'Neural-Quantenprozessor',superpos:'Überlagerungsoszillator',aies:'KI-Erweiterungsserver',ficrod:'Ficsonium-Brennstab',pminer:'Mobiler Miner',sloop:'Somersloop'};
+// recipe names: default = name of the item it makes; these variants need their own
+const RN_EN={};for(const k in R)RN_EN[k]=R[k][0];
+const REV={};for(const k in I_EN)REV[I_EN[k]]=k;
+const RX={biomass:'Biomasse (Holz)',bioL:'Biomasse (Blätter)',bioM:'Biomasse (Myzelium)',bioP:'Biomasse (Alien-Protein)',protein:'Alien-Protein (Keiler)',pSpit:'Alien-Protein (Spucker)',pSting:'Alien-Protein (Stecher)',pHatch:'Alien-Protein (Krabbenbrüter)',shard:'Energiefragment (Blaue Schnecke)',shY:'Energiefragment (Gelbe Schnecke)',shP:'Energiefragment (Violette Schnecke)',resfuel:'Rest-Treibstoff',resplastic:'Rest-Kunststoff',resrubber:'Rest-Gummi',ficsite:'Ficsit-Barren (Eisen)',ficAl:'Ficsit-Barren (Aluminium)',ficCat:'Ficsit-Barren (Caterium)',synshard:'Synthetisches Energiefragment'};
+const recDE=k=>RX[k]||ID[REV[RN_EN[k]]]||RN_EN[k];
+const BN_EN={};for(const k in B)BN_EN[k]=B[k].n;
+const BN_DE={miner:'Miner',extr:'Wasserextraktor / Ölpumpe',well:'Quellenkompressor',smelter:'Schmelzofen',foundry:'Gießerei',constructor:'Konstruktor',assembler:'Fabrikator',manufacturer:'Manufaktor',refinery:'Raffinerie',gen:'Kohlegenerator',packager:'Umfüllanlage',blender:'Mixer',accel:'Teilchenbeschleuniger',converter:'Konverter',encoder:'Quantenkodierer',bio:'Biomassegenerator',fuel:'Treibstoffgenerator',geo:'Geothermie-Generator',nuke:'Atomkraftwerk',apa:'Alien-Energieverstärker',stor:'Lagercontainer',istor:'Industrieller Lagercontainer',split:'Splitter',merge:'Fusionator'};
+const PUR_L={en:{0.5:'Impure ×0.5',1:'Normal ×1',2:'Pure ×2'},de:{0.5:'Unrein ×0.5',1:'Normal ×1',2:'Rein ×2'}};
+const UI={en:{
+app:'⚙ Satisfactory Planner',select:'Select',connect:'Connect belt',belt:'Belt',del:'Delete',undo:'↶ Undo',redo:'↷ Redo',autobelts:'Auto belts',autobelts_t:'Set every belt to the smallest tier that fits its load',fit:'Fit view',clear:'Clear',sure:'Sure?',exp:'Export',imp:'Import',
+h_bld:'Buildings',h_calc:'Auto calculator',per_min:'items / min',calc_go:'Calculate chain',h_sel:'Selected',h_next:'Next steps',h_build:'Build materials',h_pow:'Power',h_bal:'Item balance (nominal)',
+hint:'Hold right mouse = radial menu (release on an entry, or left-click entries while holding to pick several) · quick right-click = list · drag from the left panel to place · drag empty space = box select (also picks belts) · Ctrl/Shift-click = multi-select machines and belts · Space / middle mouse = pan · drag orange port = belt · drop a belt on empty space = suggestions for what uses that item · Ctrl+Z/Y, Ctrl+D/C/V/A, arrows, F',
+none:'Nothing selected',cons:'Consumption',gen:'Generation',net:'Net',bal_note:'produced / needed → net per min',bal_empty:'Place machines to see totals',
+cat_Extraction:'Extraction',cat_Production:'Production',cat_Power:'Power',cat_Logistics:'Logistics',cat_Storage:'Storage',
+nsel:'{0} selected',oc_all:'Overclock all',rec_all:'Recipe (all)',align:'Align',al_l:'Left',al_r:'Right',al_t:'Top',al_b:'Bottom',al_cx:'Center X',al_cy:'Center Y',al_dh:'Distribute H',al_dv:'Distribute V',belts_between:'Belts between',auto_tier:'Auto tier',actions:'Actions',dup:'Duplicate (Ctrl+D)',delete:'Delete',
+material:'Material',purity:'Node purity',sat:'Satellites',mtier:'Miner tier',base:'/min base',fuel:'Fuel',recipe:'Recipe',oc:'Overclock',btier:'Belt tier',auto_fit:'Auto tier (fit load)',del_belt:'Delete belt',edit:'Edit',undo2:'Undo',redo2:'Redo',selall:'Select all',view:'View',fit2:'Fit view',ab2:'Auto belts',
+short:'⚠ input short',t_split:'1 in → 3 out',t_merge:'3 in → 1 out',t_stor:'24 slots · 1 in / 1 out',t_istor:'48 slots · 2 in / 2 out',fill:'filling +{0}/min',inout:'in {0} · out {1}/min',
+generated:'generated',power:'Power',clock_all:'Clock all',clock:'Clock {0}%',pw_mult:'Power ×{0}',shards:'(needs {0}× power shard)',slots_stor:'{0} slots · 1 input / 1 output',slots_istor:'{0} slots · 2 inputs / 2 outputs',cont_note:'Container never limits throughput — belt mark does.',in:'In',out:'Out',belt_b:'Belt',carries:'Carries {0}/min',
+ab_l:'⇤ Left',ab_cx:'↔ Ctr',ab_r:'Right ⇥',ab_t:'⤒ Top',ab_cy:'↕ Mid',ab_b:'Bot ⤓',b_dh:'Distribute H',b_dv:'Distribute V',b_dup:'Duplicate',b_del:'Delete',
+raw_min:'Raw / min',ext:'extractor',miner1:'Mk1 miner',well:'well',gather:'gather',coalgens:'coal gens',at100:'at 100%',
+exp_note:'Copy this to save your plan',imp_ph:'Paste plan JSON',load:'Load',bad_json:'Invalid JSON',pal_tip:'Click to add · drag onto the canvas',
+bom_items:'Items',bom_raw:'Raw resources',bom_empty:'Place machines to see what you need to build them.',bom_note:'Machine construction + power shards for overclocking. Belts, poles, foundations not included.',bom_copy:'Copy list',bom_copied:'Copied ✓',
+nx_hint:'Select a machine, or drag a belt from an orange port onto empty space: you get a list of everything that uses that item and it is placed and connected for you.',nx_uses:'Uses of {0}',nx_needs:'Needs {0}: {1}/min (have {2})',nx_none:'Nothing in the planner uses this item.',nx_gather:'Not produced by any machine — gather it by hand.',nx_logi:'Logistics',burn:'Burn for power',rotate:'↻ Rotate',lay_m:'Layout: splitter / merger lines',lay_d:'Layout: direct belts',built_m:'Placed {0} machines, {1} splitters, {2} mergers and {3} belts.',bs_sq:'Belts: square',bs_cv:'Belts: curved',nodes:'Nodes',mx_100:'Clock ≤100% (no shards)',mx_150:'Clock ≤150% (1 shard each)',mx_200:'Clock ≤200% (2 shards each)',mx_250:'Clock ≤250% (3 shards each)',sl_lbl:'Somersloops to use',sloops:'Somersloops',ratios:'Ratios (one machine at 100% feeds)',sum_line:'{0} machines · ≈ {1} MW · {2} coal gens',sl_used:'{0} Somersloops placed in the last stages (they save the most upstream)',build_go:'Build in planner',exact:'Exact rate (underclock the rest)',built:'Placed {0} machines and {1} belts.',hand_note:'Not placed — supply these yourself: {0}',nbelts:'Belts: {0}',set_tier:'Set tier…',sel_cost:'Build cost of selection',calc_build:'Build materials for this chain',calc_note:'Counted with the chosen miner and node purity (water extractors 120/min), including power shards and Somersloops. Power plants not included.',byprod:'by-product',fits:'feeds {0}×',drop_hdr:'{0} → what next?',drop_chip:'release on empty space → suggestions'
+},de:{
+app:'⚙ Satisfactory-Planer',select:'Auswählen',connect:'Band verbinden',belt:'Band',del:'Löschen',undo:'↶ Rückgängig',redo:'↷ Wiederholen',autobelts:'Auto-Bänder',autobelts_t:'Jedes Band auf die kleinste Stufe setzen, die zur Last passt',fit:'Ansicht anpassen',clear:'Leeren',sure:'Sicher?',exp:'Exportieren',imp:'Importieren',
+h_bld:'Gebäude',h_calc:'Auto-Rechner',per_min:'Items/min',calc_go:'Kette berechnen',h_sel:'Auswahl',h_next:'Nächste Schritte',h_build:'Baumaterial',h_pow:'Strom',h_bal:'Itembilanz (nominal)',
+hint:'Rechte Maustaste halten = Radialmenü (auf einem Eintrag loslassen, oder bei gehaltener Taste Einträge mit Linksklick wählen) · kurzer Rechtsklick = Liste · aus der linken Leiste auf die Fläche ziehen = platzieren · Leerraum ziehen = Rahmenauswahl (inkl. Bänder) · Strg/Shift-Klick = Mehrfachauswahl (Maschinen und Bänder) · Leertaste / mittlere Maustaste = verschieben · orangen Anschluss ziehen = Band · Band auf leere Fläche ziehen = Vorschläge, was dieses Item verwendet · Strg+Z/Y, Strg+D/C/V/A, Pfeiltasten, F',
+none:'Nichts ausgewählt',cons:'Verbrauch',gen:'Erzeugung',net:'Netto',bal_note:'produziert / benötigt → netto pro min',bal_empty:'Maschinen platzieren, um Summen zu sehen',
+cat_Extraction:'Förderung',cat_Production:'Produktion',cat_Power:'Energie',cat_Logistics:'Logistik',cat_Storage:'Lager',
+nsel:'{0} ausgewählt',oc_all:'Alle übertakten',rec_all:'Rezept (alle)',align:'Ausrichten',al_l:'Links',al_r:'Rechts',al_t:'Oben',al_b:'Unten',al_cx:'Mitte X',al_cy:'Mitte Y',al_dh:'Horizontal verteilen',al_dv:'Vertikal verteilen',belts_between:'Bänder dazwischen',auto_tier:'Auto-Stufe',actions:'Aktionen',dup:'Duplizieren (Strg+D)',delete:'Löschen',
+material:'Material',purity:'Reinheit des Vorkommens',sat:'Satelliten',mtier:'Miner-Stufe',base:'/min Basis',fuel:'Brennstoff',recipe:'Rezept',oc:'Übertakten',btier:'Bandstufe',auto_fit:'Auto-Stufe (passend zur Last)',del_belt:'Band löschen',edit:'Bearbeiten',undo2:'Rückgängig',redo2:'Wiederholen',selall:'Alles auswählen',view:'Ansicht',fit2:'Ansicht anpassen',ab2:'Auto-Bänder',
+short:'⚠ Eingabe fehlt',t_split:'1 rein → 3 raus',t_merge:'3 rein → 1 raus',t_stor:'24 Slots · 1 rein / 1 raus',t_istor:'48 Slots · 2 rein / 2 raus',fill:'füllt sich +{0}/min',inout:'rein {0} · raus {1}/min',
+generated:'erzeugt',power:'Leistung',clock_all:'Takt aller',clock:'Takt {0}%',pw_mult:'Leistung ×{0}',shards:'(braucht {0}× Energiefragment)',slots_stor:'{0} Slots · 1 Eingang / 1 Ausgang',slots_istor:'{0} Slots · 2 Eingänge / 2 Ausgänge',cont_note:'Der Container begrenzt den Durchsatz nie – das tut die Bandstufe.',in:'Eingang',out:'Ausgang',belt_b:'Band',carries:'Transportiert {0}/min',
+ab_l:'⇤ Links',ab_cx:'↔ Mitte',ab_r:'Rechts ⇥',ab_t:'⤒ Oben',ab_cy:'↕ Mitte',ab_b:'Unten ⤓',b_dh:'Horizontal verteilen',b_dv:'Vertikal verteilen',b_dup:'Duplizieren',b_del:'Löschen',
+raw_min:'Rohstoffe / min',ext:'Extraktor',miner1:'Mk1-Miner',well:'Quelle',gather:'sammeln',coalgens:'Kohlegeneratoren',at100:'bei 100 %',
+exp_note:'Kopiere das, um deinen Plan zu speichern',imp_ph:'Plan-JSON einfügen',load:'Laden',bad_json:'Ungültiges JSON',pal_tip:'Klicken zum Hinzufügen · auf die Arbeitsfläche ziehen',
+bom_items:'Items',bom_raw:'Rohstoffe',bom_empty:'Platziere Maschinen, um zu sehen, was du zum Bauen brauchst.',bom_note:'Maschinenbau + Energiefragmente fürs Übertakten. Bänder, Masten und Fundamente sind nicht enthalten.',bom_copy:'Liste kopieren',bom_copied:'Kopiert ✓',
+nx_hint:'Wähle eine Maschine aus, oder ziehe ein Band von einem orangen Anschluss auf leere Fläche: Du bekommst eine Liste von allem, was dieses Item verwendet, und es wird platziert und verbunden.',nx_uses:'Verwendung von {0}',nx_needs:'Braucht {0}: {1}/min (vorhanden {2})',nx_none:'Nichts im Planer verwendet dieses Item.',nx_gather:'Wird von keiner Maschine hergestellt – von Hand sammeln.',nx_logi:'Logistik',burn:'Zur Stromerzeugung',rotate:'↻ Drehen',lay_m:'Aufbau: Splitter-/Fusionator-Reihen',lay_d:'Aufbau: direkte Bänder',built_m:'{0} Maschinen, {1} Splitter, {2} Fusionatoren und {3} Bänder platziert.',bs_sq:'Bänder: eckig',bs_cv:'Bänder: rund',nodes:'Vorkommen',mx_100:'Takt ≤100 % (keine Fragmente)',mx_150:'Takt ≤150 % (1 Fragment je)',mx_200:'Takt ≤200 % (2 Fragmente je)',mx_250:'Takt ≤250 % (3 Fragmente je)',sl_lbl:'Somersloops einsetzen',sloops:'Somersloops',ratios:'Verhältnisse (eine Maschine bei 100 % versorgt)',sum_line:'{0} Maschinen · ≈ {1} MW · {2} Kohlegeneratoren',sl_used:'{0} Somersloops in den letzten Stufen eingesetzt (dort sparen sie am meisten)',build_go:'Im Planer bauen',exact:'Exakte Rate (Rest untertakten)',built:'{0} Maschinen und {1} Bänder platziert.',hand_note:'Nicht platziert – selbst liefern: {0}',nbelts:'Bänder: {0}',set_tier:'Stufe setzen…',sel_cost:'Baukosten der Auswahl',calc_build:'Baumaterial für diese Kette',calc_note:'Gerechnet mit gewähltem Miner und gewählter Reinheit (Wasserextraktoren 120/min), inkl. Energiefragmenten und Somersloops. Kraftwerke nicht enthalten.',byprod:'Nebenprodukt',fits:'versorgt {0}×',drop_hdr:'{0} → wie weiter?',drop_chip:'auf leerer Fläche loslassen → Vorschläge'
+}};
+let mse=new Set();
+const SLOT={smelter:1,constructor:1,assembler:2,foundry:2,refinery:2,converter:2,manufacturer:4,blender:4,accel:4,encoder:4};
+const amp=n=>1+Math.min(n.s||0,SLOT[n.t]||0)/(SLOT[n.t]||1);
+let LANG='en';try{LANG=localStorage.getItem('sfp_lang')||(/^de/i.test(navigator.language)?'de':'en')}catch(e){}
+if(!UI[LANG])LANG='en';
+const tr=(k,...a)=>{let s=(UI[LANG]&&UI[LANG][k])??UI.en[k]??k;a.forEach((v,i)=>s=s.split('{'+i+'}').join(v));return s};
+// ===== what it costs to build things (Satisfactory 1.0 game data) =====
+const BC={smelter:{rod:5,wire:8},foundry:{mf:10,rotor:10,concrete:20},constructor:{rip:2,cable:8},assembler:{rip:8,rotor:4,cable:10},manufacturer:{motor:10,mf:20,plastic:50,cable:50},refinery:{motor:10,eib:10,pipe:30,sheet:20},packager:{beam:20,rubber:10,plastic:10},blender:{comp:10,hmf:10,motor:20,alcasing:50},accel:{turbomotor:10,super:10,fmf:25,cooling:50,qw:500},converter:{fmf:10,cooling:25,rcu:50,fluct:100},encoder:{turbomotor:20,super:20,cooling:50,tcrystal:50,trigon:100},bio:{plate:15,rod:15,wire:25},gen:{rip:20,rotor:10,cable:30},fuel:{motor:15,eib:15,sheet:30,rubber:50,qw:50},geo:{motor:10,mf:25,hsc:25,sheet:50,wire:250},nuke:{super:10,hmf:25,alclad:100,cable:200,concrete:250},apa:{sloop:10,fluct:50,cable:100,eib:50,motor:25,comp:10},stor:{plate:10,rod:10},istor:{beam:20,pipe:20},split:{plate:2,cable:2},merge:{plate:2,rod:2}};
+const HAND={pminer:{plate:2,rod:4}};
+function cost(n){const t=n.t;
+ if(t=='miner')return[{pminer:1,plate:10,concrete:10},{pminer:2,eib:10,pipe:20,mf:10},{pminer:3,pipe:50,super:5,fmf:10,turbomotor:3}][n.m-1]||{};
+ if(t=='extr')return n.r=='water'?{sheet:20,rip:10,rotor:10}:{motor:15,eib:20,cable:60};
+ if(t=='well')return{rcu:10,hmf:25,motor:50,alclad:50,rubber:100,beam:10*n.m,alcasing:10*n.m};
+ return BC[t]||{}}
+let PU0=2;try{PU0=+localStorage.getItem('sfp_pu')||2}catch(e){}
+const defPU=()=>{const e=document.getElementById('cpu');return e&&+e.value||PU0};
+const shards=n=>PASS(n.t)||n.t=='apa'||!(n.c>100)?0:n.c>200?3:n.c>150?2:1;
+
+// belt routing: square (right angles) or curved
+let BS='sq';try{BS=localStorage.getItem('sfp_bs')||'sq'}catch(e){}
+function pathPts(e){const a=S.n.find(n=>n.id==e.a),b=S.n.find(n=>n.id==e.b),p=pp(a,e.ap||'r'),q=pp(b,e.bp||'l');
+ if(BS=='cv'){const g=[p[0],p[1],p[0]+p[2]*60,p[1]+p[3]*60,q[0]+q[2]*60,q[1]+q[3]*60,q[0],q[1]],o=[];for(let t=0;t<=1.0001;t+=1/24)o.push(bz(g,t));o.bez=g;return o}
+ const s=18,A=[p[0]+p[2]*s,p[1]+p[3]*s],Bq=[q[0]+q[2]*s,q[1]+q[3]*s],ph=p[2]!=0,qh=q[2]!=0,P=[[p[0],p[1]],A];
+ if(ph&&qh){if(Math.abs(A[1]-Bq[1])<.5&&(Bq[0]-A[0])*p[2]>=0){}else if((Bq[0]-A[0])*p[2]>=0){P.push([Bq[0],A[1]])}else{const my=Math.round((A[1]+Bq[1])/2);P.push([A[0],my],[Bq[0],my])}}
+ else if(ph&&!qh)P.push([Bq[0],A[1]]);
+ else if(!ph&&qh)P.push([A[0],Bq[1]]);
+ else{if(Math.abs(A[0]-Bq[0])>.5||e.wy!=null){const my=e.wy!=null?e.wy:Math.round((A[1]+Bq[1])/2);P.push([A[0],my],[Bq[0],my])}}
+ P.push(Bq,[q[0],q[1]]);
+ const o=[P[0]];for(let i=1;i<P.length;i++){const l=o[o.length-1];if(Math.hypot(P[i][0]-l[0],P[i][1]-l[1])>.5)o.push(P[i])}
+ for(let i=1;i<o.length-1;){const u=o[i-1],v=o[i],w=o[i+1];if((u[0]==v[0]&&v[0]==w[0])||(u[1]==v[1]&&v[1]==w[1]))o.splice(i,1);else i++}
+ return o}
+function strokePath(e){const P=pathPts(e);cx.beginPath();
+ if(P.bez){const g=P.bez;cx.moveTo(g[0],g[1]);cx.bezierCurveTo(g[2],g[3],g[4],g[5],g[6],g[7])}
+ else{cx.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length-1;i++)cx.arcTo(P[i][0],P[i][1],P[i+1][0],P[i+1][1],8);cx.lineTo(P[P.length-1][0],P[P.length-1][1])}
+ cx.stroke()}
+function midOf(e){const P=pathPts(e);let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);let h=L/2;
+ for(let i=1;i<P.length;i++){const d=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(h<=d){const t=d?h/d:0;return[P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t]}h-=d}return P[P.length-1]}
+function samplePath(e){const P=pathPts(e),o=[];for(let i=1;i<P.length;i++){const d=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]),n=Math.max(1,Math.ceil(d/8));for(let j=0;j<=n;j++)o.push([P[i-1][0]+(P[i][0]-P[i-1][0])*j/n,P[i-1][1]+(P[i][1]-P[i-1][1])*j/n])}return o}
+function hitE(x,y){const r=8/V.z;for(const e of S.e){if(!S.n.find(n=>n.id==e.a)||!S.n.find(n=>n.id==e.b))continue;const P=pathPts(e);
+ for(let i=1;i<P.length;i++){const ax=P[i-1][0],ay=P[i-1][1],dx=P[i][0]-ax,dy=P[i][1]-ay,l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l2)):0;if(Math.hypot(ax+dx*t-x,ay+dy*t-y)<r)return e}}}
+
+let S={n:[],e:[],id:1},V={x:60,y:60,z:1},tool='S',sel=null,selE=null,con=null,drag=null,ms=new Set(),spaceDown=false,rm=null,rad=null,clip=null;
+try{const s=localStorage.getItem('sfp');if(s)S=JSON.parse(s)}catch(e){}
+const $=id=>document.getElementById(id),cv=$('cv'),cx=cv.getContext('2d');
+const FP={miner:[2,1],extr:[2,1],smelter:[1,1],foundry:[2,2],constructor:[1,1],assembler:[2,2],manufacturer:[3,3],refinery:[3,2],gen:[4,2],split:[1,1],merge:[1,1]};
+function icon(c,t,x,y,s){const k=B[t].c,u=s/10,X=x+s/2,Y=y+s/2;
+ c.save();c.lineWidth=Math.max(1.5,s/22);c.lineCap=c.lineJoin='round';c.strokeStyle=k;c.fillStyle=k+'33';c.beginPath();c.roundRect(x,y,s,s,s/6);c.fill();c.stroke();c.beginPath();
+ t={packager:'stor',blender:'refinery',accel:'assembler',converter:'foundry',encoder:'manufacturer',well:'extr',bio:'gen',fuel:'gen',geo:'gen',nuke:'gen',apa:'gen'}[t]||t;
+ if(t=='miner'){c.moveTo(X-3*u,Y-2.5*u);c.lineTo(X+3.2*u,Y);c.lineTo(X-3*u,Y+2.5*u);c.closePath();c.moveTo(X-3.5*u,Y+3.5*u);c.lineTo(X+3.5*u,Y+3.5*u)}
+ else if(t=='extr'){c.moveTo(X,Y-3.5*u);c.quadraticCurveTo(X-3.6*u,Y+.5*u,X,Y+3*u);c.quadraticCurveTo(X+3.6*u,Y+.5*u,X,Y-3.5*u)}
+ else if(t=='smelter'||t=='foundry'){c.rect(X-3*u,Y-2*u,6*u,5*u);c.moveTo(X+1.2*u,Y+.5*u);c.arc(X,Y+.5*u,1.2*u,0,7);if(t=='foundry'){c.moveTo(X-1.8*u,Y-2*u);c.lineTo(X-1.8*u,Y-3.6*u);c.moveTo(X+1.8*u,Y-2*u);c.lineTo(X+1.8*u,Y-3.6*u)}else{c.moveTo(X,Y-2*u);c.lineTo(X,Y-3.6*u)}}
+ else if(t=='constructor'){c.moveTo(X-3*u,Y-3*u);c.lineTo(X,Y+1*u);c.lineTo(X+3*u,Y-3*u);c.moveTo(X-3*u,Y+3*u);c.lineTo(X+3*u,Y+3*u)}
+ else if(t=='assembler'){c.moveTo(X+2*u,Y);c.arc(X,Y,2*u,0,7);for(let i=0;i<8;i++){const a=i*Math.PI/4;c.moveTo(X+Math.cos(a)*2.4*u,Y+Math.sin(a)*2.4*u);c.lineTo(X+Math.cos(a)*3.6*u,Y+Math.sin(a)*3.6*u)}}
+ else if(t=='manufacturer'){for(let i=0;i<3;i++)for(let j=0;j<3;j++)c.rect(X-3.5*u+i*2.5*u,Y-3.5*u+j*2.5*u,2*u,2*u)}
+ else if(t=='refinery'){c.rect(X-3.5*u,Y-3.2*u,2.6*u,6.4*u);c.rect(X+.9*u,Y-.8*u,2.6*u,4*u);c.moveTo(X-.9*u,Y+1*u);c.lineTo(X+.9*u,Y+1*u)}
+ else if(t=='gen'){c.moveTo(X+1*u,Y-3.5*u);c.lineTo(X-2*u,Y+.5*u);c.lineTo(X,Y+.5*u);c.lineTo(X-1*u,Y+3.5*u);c.lineTo(X+2*u,Y-.5*u);c.lineTo(X,Y-.5*u);c.closePath()}
+ else if(t=='stor'||t=='istor'){const d=t=='istor'?[[-3.6,-3.6],[.4,-3.6],[-3.6,.4],[.4,.4]]:[[-3,-3]];if(t=='stor'){c.rect(X-3.2*u,Y-2.6*u,6.4*u,5.6*u);c.moveTo(X-3.2*u,Y-.6*u);c.lineTo(X+3.2*u,Y-.6*u);c.moveTo(X-.8*u,Y+.6*u);c.lineTo(X+.8*u,Y+.6*u)}else{c.rect(X-3.6*u,Y-3.6*u,7.2*u,3.2*u);c.rect(X-3.6*u,Y+.4*u,7.2*u,3.2*u);c.moveTo(X-1*u,Y-2*u);c.lineTo(X+1*u,Y-2*u);c.moveTo(X-1*u,Y+2*u);c.lineTo(X+1*u,Y+2*u)}}
+ else if(t=='split'){c.moveTo(x+u,Y);c.lineTo(X,Y);c.moveTo(X,Y);c.lineTo(X,y+u);c.moveTo(X,Y);c.lineTo(x+s-u,Y);c.moveTo(X,Y);c.lineTo(X,y+s-u)}
+ else{c.moveTo(x+u,Y);c.lineTo(X,Y);c.moveTo(X,y+u);c.lineTo(X,Y);c.moveTo(X,y+s-u);c.lineTo(X,Y);c.moveTo(X,Y);c.lineTo(x+s-u,Y)}
+ c.stroke();c.restore()}
+const IC={ironore:'#a8786a',copperore:'#c9783a',limestone:'#cfc9b0',coal:'#4a4d57',catore:'#d9c24a',quartz:'#e8a0d0',sulfur:'#e6e04a',crude:'#2b2b33',water:'#3a9bc9',hor:'#6a4a8a',
+iron:'#9aa3b5',copper:'#d9803a',cat:'#e0c94a',steel:'#6f7f95',plate:'#9aa3b5',rod:'#9aa3b5',screw:'#aab',wire:'#d9803a',cable:'#4a7be0',concrete:'#9a9a94',sheet:'#d9803a',qw:'#e0c94a',beam:'#6f7f95',pipe:'#6f7f95',plastic:'#6aa5e0',rubber:'#555',rip:'#b6bccb',rotor:'#aab',stator:'#c9893a',mf:'#c0a070',eib:'#8a8a84',motor:'#8a6cf0',cb:'#4cd98a',comp:'#3ab59b',hmf:'#a88060',sp:'#e0b43a'};
+const SH={ironore:'ore',copperore:'ore',limestone:'ore',coal:'ore',catore:'ore',quartz:'ore',sulfur:'ore',crude:'drop',water:'drop',hor:'drop',iron:'ingot',copper:'ingot',cat:'ingot',steel:'ingot',plate:'plate',sheet:'plate',rip:'plate',sp:'plate',rod:'rod',beam:'beam',pipe:'pipe',screw:'screw',wire:'coil',cable:'coil',qw:'coil',concrete:'block',plastic:'block',rubber:'roll',rotor:'gear',stator:'gear',motor:'gear',mf:'frame',hmf:'frame',eib:'beam',cb:'chip',comp:'chip'};
+function itemIcon(c,k,x,y,s){const col=IC[k]||`hsl(${[...k].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)%360},55%,62%)`,u=s/10,X=x+s/2,Y=y+s/2,sh=SH[k]||(/^(water|crude|nitrogen|fuel|turbo|rocket|ionfuel|biofluid|alsol|sulfacid|nitric|dmr|epm)$/.test(k)?'drop':'block');c.save();c.lineWidth=Math.max(1.2,s/16);c.lineCap=c.lineJoin='round';c.strokeStyle=col;c.fillStyle=col;c.globalAlpha=.85;c.beginPath();
+ if(sh=='ore'){c.moveTo(X-4*u,Y+3*u);c.lineTo(X-3*u,Y-2*u);c.lineTo(X-.5*u,Y-4*u);c.lineTo(X+3*u,Y-2.5*u);c.lineTo(X+4*u,Y+3*u);c.closePath()}
+ else if(sh=='drop'){c.moveTo(X,Y-4*u);c.quadraticCurveTo(X-4*u,Y+.5*u,X,Y+4*u);c.quadraticCurveTo(X+4*u,Y+.5*u,X,Y-4*u)}
+ else if(sh=='ingot'){c.moveTo(X-4*u,Y+2.5*u);c.lineTo(X-2.5*u,Y-2.5*u);c.lineTo(X+2.5*u,Y-2.5*u);c.lineTo(X+4*u,Y+2.5*u);c.closePath()}
+ else if(sh=='plate'){c.moveTo(X-4*u,Y+2*u);c.lineTo(X-2*u,Y-2.5*u);c.lineTo(X+4*u,Y-2.5*u);c.lineTo(X+2*u,Y+2*u);c.closePath()}
+ else if(sh=='rod'){c.moveTo(X-4*u,Y+3*u);c.lineTo(X+4*u,Y-3*u);c.lineTo(X+3.2*u,Y-4*u);c.lineTo(X-4.8*u,Y+2*u);c.closePath()}
+ else if(sh=='beam'){c.moveTo(X-3.5*u,Y-3.5*u);c.lineTo(X+3.5*u,Y-3.5*u);c.moveTo(X-3.5*u,Y+3.5*u);c.lineTo(X+3.5*u,Y+3.5*u);c.moveTo(X,Y-3.5*u);c.lineTo(X,Y+3.5*u)}
+ else if(sh=='pipe'){c.rect(X-4*u,Y-2*u,8*u,4*u);c.moveTo(X+4*u+u,Y);c.arc(X+4*u,Y,u,0,7)}
+ else if(sh=='screw'){c.moveTo(X,Y-4*u);c.lineTo(X,Y+4*u);for(let i=-3;i<4;i+=2){c.moveTo(X-1.6*u,Y+i*u);c.lineTo(X+1.6*u,Y+i*u-u)}}
+ else if(sh=='coil'){c.moveTo(X+3.5*u,Y);c.arc(X,Y,3.5*u,0,7);c.moveTo(X+1.8*u,Y);c.arc(X,Y,1.8*u,0,7)}
+ else if(sh=='block'){c.rect(X-3.5*u,Y-3.5*u,7*u,7*u);c.moveTo(X-3.5*u,Y-1*u);c.lineTo(X+3.5*u,Y-1*u)}
+ else if(sh=='roll'){c.moveTo(X+3.5*u,Y);c.arc(X,Y,3.5*u,0,7);c.moveTo(X+1*u,Y);c.arc(X,Y,1*u,0,7)}
+ else if(sh=='gear'){c.moveTo(X+2*u,Y);c.arc(X,Y,2*u,0,7);for(let i=0;i<8;i++){const a=i*Math.PI/4;c.moveTo(X+Math.cos(a)*2.4*u,Y+Math.sin(a)*2.4*u);c.lineTo(X+Math.cos(a)*4*u,Y+Math.sin(a)*4*u)}}
+ else if(sh=='frame'){c.rect(X-3.5*u,Y-3.5*u,7*u,7*u);c.moveTo(X-3.5*u,Y-3.5*u);c.lineTo(X+3.5*u,Y+3.5*u);c.moveTo(X+3.5*u,Y-3.5*u);c.lineTo(X-3.5*u,Y+3.5*u)}
+ else{c.rect(X-2.5*u,Y-2.5*u,5*u,5*u);for(let i=-1;i<=1;i+=2){c.moveTo(X+i*1*u,Y-2.5*u);c.lineTo(X+i*1*u,Y-4*u);c.moveTo(X+i*1*u,Y+2.5*u);c.lineTo(X+i*1*u,Y+4*u);c.moveTo(X-2.5*u,Y+i*1*u);c.lineTo(X-4*u,Y+i*1*u);c.moveTo(X+2.5*u,Y+i*1*u);c.lineTo(X+4*u,Y+i*1*u)}}
+ if(sh!='beam'&&sh!='screw'&&sh!='rod')c.fill();c.stroke();c.restore()}
+const _iu={};const itemURL=k=>_iu[k]||(_iu[k]=(()=>{const q=document.createElement('canvas');q.width=q.height=44;itemIcon(q.getContext('2d'),k,0,0,44);return q.toDataURL()})());
+const ii=k=>`<img src="${itemURL(k)}" width="16" height="16" style="vertical-align:middle;margin-right:4px">`;
+const mainItem=n=>EX(n.t)?n.r:R[n.r]?Object.keys(R[n.r][4])[0]:null;
+const iconURL=t=>{const k=document.createElement('canvas');k.width=k.height=28;icon(k.getContext('2d'),t,0,0,28);return k.toDataURL()};
+const W=60,H=60;
+function io(n){ // inputs/outputs per min at current clock
+ const k=n.c/100;
+ if(n.t=='miner')return{i:{},o:{[n.r]:MR[n.m-1]*n.u*k}};
+ if(n.t=='extr')return{i:{},o:{[n.r]:120*(n.r=='water'?1:n.u)*k}};
+ if(n.t=='well')return{i:{},o:{[n.r]:60*n.u*n.m*k}};
+ if(isG(n.t)){const[,f,w,ws]=GF[n.t],i={},o={};if(f[n.r])i[n.r]=f[n.r]*k;if(w)i.water=w*k;if(ws&&ws[n.r])o[ws[n.r][0]]=ws[n.r][1]*k;return{i,o}}
+ if(PASS(n.t))return{i:{},o:{},pass:1};
+ const r=R[n.r];if(!r)return{i:{},o:{}};const f=60/r[2]*k,i={},o={};
+ for(const a in r[3])i[a]=r[3][a]*f;for(const a in r[4])o[a]=r[4][a]*f*amp(n);return{i,o}}
+function pow(n){if(PASS(n.t))return 0;
+ const k=Math.pow(n.c/100,1.321928);
+ if(n.t=='miner')return MP[n.m-1]*k;if(n.t=='extr')return(n.r=='water'?20:40)*k;
+ if(isG(n.t))return-GF[n.t][0]*(n.c/100)*(n.t=='geo'?n.u:1);return B[n.t].p*k*amp(n)**2}
+// Flow model, like the game: a machine only takes what its recipe uses; splitters and mergers only take
+// what the machines behind them can still use (backpressure); storage takes everything.
+let _fc=null;
+function flows(){
+ const key=S.n.map(n=>n.id+n.t+n.r+n.c+n.m+n.u+(n.s||0)).join('|')+'#'+S.e.map(e=>e.a+'>'+e.b+e.ap+e.bp+e.t).join('|');
+ if(_fc&&_fc.key===key&&_fc.es.length===S.e.length&&_fc.es.every((e,i)=>e===S.e[i]))return _fc.inf;
+ const inf={},outE={},N={};S.n.forEach(n=>{inf[n.id]={};outE[n.id]=[];N[n.id]=n});
+ S.e.forEach(e=>{e.fl={};e.ld=0;if(outE[e.a]&&N[e.b])outE[e.a].push(e)});
+ const need={};S.n.forEach(n=>{const x=io(n);need[n.id]=x.pass?null:x.i});
+ const pd={};// what a splitter/merger can pass on for item k
+ const pdem=(id,k,seen)=>{const n=N[id];if(need[id]!==null)return need[id][k]||0;if(n.t=='stor'||n.t=='istor')return Infinity;
+  const key=id+'|'+k;if(key in pd)return pd[key];if(seen.has(id))return 0;seen.add(id);let s=0;for(const e of outE[id])s+=pdem(e.b,k,seen);seen.delete(id);return pd[key]=s};
+ const cap=(b,k)=>need[b]!==null?(need[b][k]||0):pdem(b,k,new Set());
+ for(let it=0;it<600;it++){
+  const out={},got={};
+  S.n.forEach(n=>{const x=io(n);out[n.id]=x.pass?{...inf[n.id]}:x.o;got[n.id]={}});
+  S.e.forEach(e=>{e.fl={};e.ld=0});
+  const items=new Set();S.n.forEach(n=>{for(const k in out[n.id])if(out[n.id][k]>1e-9&&outE[n.id].length)items.add(k)});
+  items.forEach(k=>{
+   const rem=b=>Math.max(0,cap(b,k)-(got[b][k]||0)),left={},inE={};
+   const give=(e,g)=>{e.fl[k]=(e.fl[k]||0)+g;got[e.b][k]=(got[e.b][k]||0)+g;left[e.a]-=g};
+   S.n.forEach(n=>{const o=out[n.id][k]||0;if(o<=1e-9)return;const es=outE[n.id].filter(e=>cap(e.b,k)>0);if(!es.length)return;left[n.id]=o;es.forEach(e=>(inE[e.b]=inE[e.b]||[]).push(e));
+    let act=es.filter(e=>rem(e.b)>1e-9);
+    while(left[n.id]>1e-9&&act.length){const sh=left[n.id]/act.length,nx=[];let used=0;
+     act.forEach(e=>{const r=rem(e.b),g=Math.min(sh,r);give(e,g);used+=g;if(r-g>1e-9)nx.push(e)});
+     if(used<1e-12)break;act=nx}});
+   // reroute leftover supply to targets still short, through alternating paths (backpressure)
+   for(let guard=0;guard<400;guard++){
+    const src=Object.keys(left).filter(a=>left[a]>1e-6);if(!src.length)break;
+    const par={},seenP=new Set(src.map(Number)),seenT=new Set(),q=src.map(a=>+a);let hit=null;
+    for(let h=0;h<q.length&&hit==null;h++){const p=q[h];
+     for(const e of outE[p]){if(seenT.has(e.b)||!(cap(e.b,k)>0)||cap(e.b,k)===Infinity)continue;seenT.add(e.b);par['t'+e.b]={e,from:p};
+      if(rem(e.b)>1e-6){hit=e.b;break}
+      for(const f of inE[e.b]||[]){if(seenP.has(f.a)||!((f.fl[k]||0)>1e-6))continue;seenP.add(f.a);par['p'+f.a]={e:f,t:e.b};q.push(f.a)}}}
+    if(hit==null)break;
+    let b=rem(hit),t=hit;const path=[];
+    while(true){const pt=par['t'+t];path.push([pt.e,1]);const p=pt.from;if(!par['p'+p]){b=Math.min(b,left[p]);break}const pp_=par['p'+p];path.push([pp_.e,-1]);b=Math.min(b,pp_.e.fl[k]);t=pp_.t}
+    if(b<=1e-9)break;
+    path.forEach(([e,s])=>{e.fl[k]=(e.fl[k]||0)+s*b;got[e.b][k]=(got[e.b][k]||0)+s*b;left[e.a]-=s*b})}});
+  S.e.forEach(e=>{let t=0;for(const k in e.fl)t+=e.fl[k];e.ld=t;const c=BELT[e.t-1];if(t>c){const s=c/t;for(const k in e.fl)e.fl[k]*=s}});
+  const ni={};S.n.forEach(n=>ni[n.id]={});
+  S.e.forEach(e=>{if(!ni[e.b])return;for(const k in e.fl)ni[e.b][k]=(ni[e.b][k]||0)+e.fl[k]});
+  let d=0;S.n.forEach(n=>{const a=inf[n.id],b=ni[n.id];for(const k in b)d=Math.max(d,Math.abs(b[k]-(a[k]||0)));for(const k in a)if(!(k in b))d=Math.max(d,a[k])});
+  S.n.forEach(n=>inf[n.id]=ni[n.id]);if(it>1&&d<1e-7)break}
+ _fc={key,es:S.e.slice(),inf};return inf}
+function status(n,inf){const x=io(n);if(x.pass)return 0;for(const k in x.i)if((inf[n.id][k]||0)<x.i[k]*0.99)return 1;return 0}
+function draw(){
+ const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=cv.clientHeight*devicePixelRatio;
+ cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);cx.clearRect(0,0,w,h);
+ cx.save();cx.translate(V.x,V.y);cx.scale(V.z,V.z);
+ const g=40,x0=-V.x/V.z,y0=-V.y/V.z,x1=x0+cv.clientWidth/V.z,y1=y0+cv.clientHeight/V.z;
+ cx.strokeStyle='#1d212c';cx.lineWidth=1/V.z;cx.beginPath();
+ for(let x=Math.floor(x0/g)*g;x<x1;x+=g){cx.moveTo(x,y0);cx.lineTo(x,y1)}
+ for(let y=Math.floor(y0/g)*g;y<y1;y+=g){cx.moveTo(x0,y);cx.lineTo(x1,y)}cx.stroke();
+ const inf=flows(),N=id=>S.n.find(n=>n.id==id);
+ S.e.forEach(e=>{const a=N(e.a),b=N(e.b);if(!a||!b)return;const p=geo(e),over=e.ld>BELT[e.t-1]+.01;
+  cx.lineWidth=2+e.t;cx.strokeStyle=(e===selE||mse.has(e))?'#fff':over?'#ff5d5d':'#5a6278';
+  strokePath(e);
+  const m=midOf(e),t=Object.values(e.fl).reduce((s,v)=>s+v,0);cx.fillStyle=over?'#ff5d5d':'#aab';cx.font='10px system-ui';cx.textAlign='center';cx.fillText(fmt(t)+'/'+BELT[e.t-1],m[0],m[1]-7);cx.textAlign='left'});
+ S.n.forEach(n=>{const b=B[n.t],bad=status(n,inf),pass=lim(n);
+  icon(cx,n.t,n.x,n.y,W);
+  if(n===sel||ms.has(n.id)||con==n.id||bad){cx.strokeStyle=(n===sel||ms.has(n.id))?'#fff':con==n.id?'#f5a623':'#ff5d5d';cx.lineWidth=2.5;rr(n.x-2,n.y-2,W+4,H+4,12);cx.stroke()}
+  const P=ports(n);[['i',P.i],['o',P.o]].forEach(([k,L])=>L.forEach(s=>{const q=pp(n,s),used=S.e.some(e=>k=='i'?e.b==n.id&&e.bp==s:e.a==n.id&&e.ap==s);
+   cx.beginPath();cx.arc(q[0],q[1],4.5,0,7);cx.fillStyle=used?(k=='i'?'#4cd98a':'#f5a623'):'#12141a';cx.fill();cx.strokeStyle=k=='i'?'#4cd98a':'#f5a623';cx.lineWidth=1.5;cx.stroke()}));
+  const mi=pass?null:mainItem(n);if(mi){cx.fillStyle='#12141a';cx.beginPath();cx.arc(n.x+W-8,n.y+H-8,12,0,7);cx.fill();itemIcon(cx,mi,n.x+W-20,n.y+H-20,24)}
+  cx.textAlign='center';cx.fillStyle='#e6e8ee';cx.font='bold 11px system-ui';
+  const nm=pass?b.n:(n.t=='miner'?b.n+' Mk.'+n.m:n.t=='extr'||n.t=='well'||isG(n.t)?b.n:R[n.r]?R[n.r][0]:'?');
+  cx.fillText(nm,n.x+W/2,n.y+H+14);cx.font='10px system-ui';cx.fillStyle='#8b92a5';
+  if(!pass){const sub=EX(n.t)?I[n.r]+' ×'+n.u:'';let y=n.y+H+26;if(sub){cx.fillText(sub,n.x+W/2,y);y+=12}
+   cx.fillStyle=n.c!=100?'#f5a623':'#8b92a5';cx.fillText(fmt(n.c)+'%'+(n.s&&SLOT[n.t]?' · ⟡'+n.s:'')+' · '+fmt(Math.abs(pow(n)))+' MW',n.x+W/2,y);if(bad){cx.fillStyle='#ff5d5d';cx.fillText(tr('short'),n.x+W/2,y+12)}}
+  else{const T={split:tr('t_split'),merge:tr('t_merge'),stor:tr('t_stor'),istor:tr('t_istor')};cx.fillText(T[n.t],n.x+W/2,n.y+H+26);
+   if(n.t=='stor'||n.t=='istor'){const fi=Object.values(inf[n.id]||{}).reduce((a,b)=>a+b,0),fo=S.e.filter(e=>e.a==n.id).reduce((a,e)=>a+Object.values(e.fl||{}).reduce((x,y)=>x+y,0),0),d=fi-fo;cx.fillStyle=d>0.05?'#f5a623':'#8b92a5';cx.fillText(d>0.05?tr('fill',fmt(d)):tr('inout',fmt(fi),fmt(fo)),n.x+W/2,n.y+H+38)}}
+  cx.textAlign='left'});
+ $('hint').style.opacity=drag&&drag.belt?0:'';
+ if(drag&&drag.belt){const a=S.n.find(n=>n.id==drag.belt);if(a){const p=pp(a,drag.port),its=outItems(a,inf);
+  S.n.forEach(q=>{if(q===a)return;const ok=PASS(q.t)||its.some(k=>io(q).i[k]);cx.save();cx.lineWidth=ok?3:1.5;cx.strokeStyle=ok?'#4cd98a':'#ff5d5d55';if(ok){cx.shadowColor='#4cd98a';cx.shadowBlur=14}rr(q.x-4,q.y-4,W+8,H+8,12);cx.stroke();cx.restore()});
+  cx.strokeStyle='#f5a623';cx.lineWidth=3;cx.setLineDash([6,4]);cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(drag.mx,drag.my);cx.stroke();cx.setLineDash([]);
+  if(its.length&&Math.hypot(drag.mx-drag.sx,drag.my-drag.sy)>40&&!hitN(drag.mx,drag.my)){const z=1/V.z,txt=its.map(k=>I[k]).join(', ')+' → '+tr('drop_chip');cx.save();cx.font='11px system-ui';const w=cx.measureText(txt).width+14,sx=drag.mx*V.z+V.x,off=sx+14+w>cv.clientWidth-6?-(w+14):14;cx.translate(drag.mx+off*z,drag.my+14*z);cx.scale(z,z);cx.fillStyle='#1b1e27';cx.strokeStyle='#f5a623';cx.lineWidth=1;cx.beginPath();cx.roundRect(0,0,w,22,6);cx.fill();cx.stroke();cx.fillStyle='#e6e8ee';cx.textAlign='left';cx.fillText(txt,7,15);cx.restore()}}}
+ if(drag&&drag.box){cx.fillStyle='#f5a62322';cx.strokeStyle='#f5a623';cx.lineWidth=1/V.z;cx.fillRect(drag.x0,drag.y0,drag.x1-drag.x0,drag.y1-drag.y0);cx.strokeRect(drag.x0,drag.y0,drag.x1-drag.x0,drag.y1-drag.y0)}
+ cx.restore()}
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect(x,y,w,h,r)}
+const lim=n=>PASS(n.t),ports0=n=>n.t=='stor'?{i:['l'],o:['r']}:n.t=='istor'?{i:['l','t'],o:['r','b']}:n.t=='split'?{i:['l'],o:['t','r','b']}:n.t=='merge'?{i:['l','t','b'],o:['r']}:{i:['l'],o:['r']},
+ports=n=>{const p=ports0(n);if(!n.o)return p;const Q=['l','t','r','b'],f=x=>Q[(Q.indexOf(x)+n.o)%4];return{i:p.i.map(f),o:p.o.map(f)}},
+pp=(n,s)=>s=='l'?[n.x,n.y+H/2,-1,0]:s=='r'?[n.x+W,n.y+H/2,1,0]:s=='t'?[n.x+W/2,n.y,0,-1]:[n.x+W/2,n.y+H,0,1],
+geo=e=>{const a=S.n.find(n=>n.id==e.a),b=S.n.find(n=>n.id==e.b),p=pp(a,e.ap||'r'),q=pp(b,e.bp||'l');return[p[0],p[1],p[0]+p[2]*60,p[1]+p[3]*60,q[0]+q[2]*60,q[1]+q[3]*60,q[0],q[1]]},
+bz=(p,t)=>{const u=1-t;return[u*u*u*p[0]+3*u*u*t*p[2]+3*u*t*t*p[4]+t*t*t*p[6],u*u*u*p[1]+3*u*u*t*p[3]+3*u*t*t*p[5]+t*t*t*p[7]]};
+function connect(a,b,ap,bp,t){const A=S.n.find(n=>n.id==a),Bn=S.n.find(n=>n.id==b);if(!A||!Bn||a==b||S.e.some(e=>e.a==a&&e.b==b))return false;
+ const fo=s=>!lim(A)||!S.e.some(e=>e.a==a&&e.ap==s),fi=s=>!lim(Bn)||!S.e.some(e=>e.b==b&&e.bp==s);
+ const po=ports(A).o,pi=ports(Bn).i;ap=po.includes(ap)&&fo(ap)?ap:po.find(fo);bp=pi.includes(bp)&&fi(bp)?bp:pi.find(fi);
+ if(!ap||!bp)return false;S.e.push({a,b,ap,bp,t:t||+$('bt').value});return true}
+function mig(){const old=S.e;S.e=[];old.forEach(e=>{if(connect(e.a,e.b,e.ap,e.bp,e.t)&&e.wy!=null)S.e[S.e.length-1].wy=e.wy})}
+function outPort(x,y){for(const n of[...S.n].reverse())for(const s of ports(n).o){const p=pp(n,s);if(Math.hypot(p[0]-x,p[1]-y)<11)return{n,s}}}
+function inPort(n,x,y){const f=ports(n).i.filter(s=>!lim(n)||!S.e.some(e=>e.b==n.id&&e.bp==s));return f.sort((a,b)=>{const p=pp(n,a),q=pp(n,b);return Math.hypot(p[0]-x,p[1]-y)-Math.hypot(q[0]-x,q[1]-y)})[0]}
+const fmt=v=>{const t=(Math.round(v*10)/10).toString();return LANG=='de'?t.replace('.',','):t};
+const M=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left-V.x)/V.z,(ev.clientY-r.top-V.y)/V.z]};
+const hitN=(x,y)=>[...S.n].reverse().find(n=>x>=n.x&&x<=n.x+W&&y>=n.y&&y<=n.y+H);
+cv.onmousedown=ev=>{
+ if(ev.button==2){ev.preventDefault();rm={cx:ev.clientX,cy:ev.clientY,w:M(ev)};rm.t=setTimeout(openRad,170);return}
+ if(ev.button==1||(ev.button==0&&spaceDown)){ev.preventDefault();drag={pan:1,sx:ev.clientX-V.x,sy:ev.clientY-V.y};return}
+ if(ev.button)return;const[x,y]=M(ev),n=hitN(x,y);
+ if(tool=='C'){if(n){if(con&&con!=n.id){connect(con,n.id);con=null}else con=n.id}else con=null;upd();return}
+ const op=outPort(x,y);
+ if(op)drag={belt:op.n.id,port:op.s,mx:x,my:y,sx:x,sy:y};
+ else if(n){const add=ev.shiftKey||ev.ctrlKey||ev.metaKey;if(add){if(ms.has(n.id)){ms.delete(n.id);sel=S.n.find(q=>ms.has(q.id))||null}else{ms.add(n.id);sel=n}}else if(!ms.has(n.id)){ms=new Set([n.id]);sel=n;mse=new Set()}else sel=n;selE=null;
+  drag={mv:1,sx:x,sy:y,st:SS().map(q=>[q,q.x,q.y]),se:S.e.filter(e=>e.wy!=null&&ms.has(e.a)&&ms.has(e.b)).map(e=>[e,e.wy]),moved:0}}
+ else{const add=ev.shiftKey||ev.ctrlKey||ev.metaKey,e=hitE(x,y);if(e){if(add){mse.has(e)?mse.delete(e):mse.add(e);selE=mse.has(e)?e:null}else{mse=new Set([e]);selE=e;sel=null;ms=new Set()}}else{if(!add){ms=new Set();sel=null;mse=new Set()}selE=null;drag={box:1,x0:x,y0:y,x1:x,y1:y,add}}}
+ panel();draw()};
+window.onmousemove=ev=>{if(!drag)return;if(drag.pan){V.x=ev.clientX-drag.sx;V.y=ev.clientY-drag.sy;draw();return}
+ const[x,y]=M(ev);if(drag.belt){drag.mx=x;drag.my=y}else if(drag.box){drag.x1=x;drag.y1=y}
+ else if(drag.mv){const dx=x-drag.sx,dy=y-drag.sy;if(Math.abs(dx)+Math.abs(dy)>2)drag.moved=1;drag.st.forEach(([q,qx,qy])=>{q.x=Math.round((qx+dx)/20)*20;q.y=Math.round((qy+dy)/20)*20});(drag.se||[]).forEach(([e,w])=>e.wy=Math.round((w+dy)/20)*20)}draw()};
+window.onmouseup=ev=>{if(ev.button==2){finishRM(ev);return}if(!drag)return;
+ if(drag.belt){const[x,y]=M(ev),t=hitN(x,y),d0=drag;drag=null;if(t&&t.id!=d0.belt)connect(d0.belt,t.id,d0.port,inPort(t,x,y));else if(!t&&Math.hypot(x-d0.sx,y-d0.sy)>40){const src=S.n.find(n=>n.id==d0.belt);if(src){upd();dropMenu(ev,src,d0.port,x,y);return}}upd();return}
+ if(drag.box){const a=Math.min(drag.x0,drag.x1),b=Math.max(drag.x0,drag.x1),c=Math.min(drag.y0,drag.y1),d=Math.max(drag.y0,drag.y1),ids=S.n.filter(n=>n.x<b&&n.x+W>a&&n.y<d&&n.y+H>c).map(n=>n.id);ms=new Set(drag.add?[...ms,...ids]:ids);const es=S.e.filter(e=>{if(!S.n.find(n=>n.id==e.a)||!S.n.find(n=>n.id==e.b))return false;for(const q of samplePath(e))if(q[0]>=a&&q[0]<=b&&q[1]>=c&&q[1]<=d)return true;return false});mse=new Set(drag.add?[...mse,...es]:es);sel=S.n.find(n=>n.id==ids[ids.length-1])||(S.n.find(n=>ms.has(n.id))||null)}
+ else if(drag.mv&&drag.moved)save();
+ drag=null;panel();draw()};
+cv.onwheel=ev=>{ev.preventDefault();const[x,y]=M(ev),z=Math.min(2.5,Math.max(.25,V.z*(ev.deltaY<0?1.1:.9)));const r=cv.getBoundingClientRect();V.z=z;V.x=ev.clientX-r.left-x*z;V.y=ev.clientY-r.top-y*z;draw()};
+const cm=$('cm'),fit=e=>{const i=BELT.findIndex(c=>c>=e.ld-.01);return i<0?6:i+1};
+window.addEventListener('mousedown',e=>{if(!cm.contains(e.target))cm.style.display='none'});
+function menu(ev,items){cm.innerHTML='';items.forEach(it=>{const d=document.createElement('div');if(it[2]){const im=document.createElement('img');im.src=it[2];im.width=im.height=16;im.style.cssText='vertical-align:middle;margin-right:6px';d.appendChild(im)}d.appendChild(document.createTextNode(it[0]));if(it[1])d.onclick=()=>{cm.style.display='none';it[1]()};else d.className='mh';cm.appendChild(d)});const r=$('cw').getBoundingClientRect();cm.style.display='block';cm.style.left=Math.max(0,Math.min(ev.clientX-r.left,r.width-cm.offsetWidth-4))+'px';cm.style.top=Math.max(0,Math.min(ev.clientY-r.top,r.height-cm.offsetHeight-4))+'px'}
+const dot=(a,b)=>(a==b?'● ':'○ ');
+const SS=()=>S.n.filter(n=>ms.has(n.id));
+function place(ns,es,off){const map={},out=[];ns.forEach(q=>{const c={...q,id:S.id++,x:q.x+off,y:q.y+off};map[q.id]=c.id;S.n.push(c);out.push(c)});es.forEach(e=>{if(map[e.a]&&map[e.b])S.e.push({a:map[e.a],b:map[e.b],ap:e.ap,bp:e.bp,t:e.t,wy:e.wy!=null?e.wy+off:undefined})});ms=new Set(out.map(c=>c.id));mse=new Set(S.e.slice(S.e.length-es.filter(e=>map[e.a]&&map[e.b]).length));sel=out[out.length-1]||null;selE=null;upd()}
+function dup(){const ns=SS();if(ns.length)place(ns,S.e.filter(e=>ms.has(e.a)&&ms.has(e.b)),40)}
+function align(ns,m){const xs=ns.map(q=>q.x),ys=ns.map(q=>q.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),g=v=>Math.round(v/20)*20;
+ if(m=='l')ns.forEach(q=>q.x=x0);if(m=='r')ns.forEach(q=>q.x=x1);if(m=='t')ns.forEach(q=>q.y=y0);if(m=='b')ns.forEach(q=>q.y=y1);
+ if(m=='cx')ns.forEach(q=>q.x=g((x0+x1)/2));if(m=='cy')ns.forEach(q=>q.y=g((y0+y1)/2));
+ if(m=='dh'){const a=[...ns].sort((p,q)=>p.x-q.x);a.forEach((q,i)=>q.x=g(x0+i*(x1-x0)/Math.max(1,a.length-1)))}
+ if(m=='dv'){const a=[...ns].sort((p,q)=>p.y-q.y);a.forEach((q,i)=>q.y=g(y0+i*(y1-y0)/Math.max(1,a.length-1)))}}
+function fitView(){if(!S.n.length)return;const xs=S.n.map(n=>n.x),ys=S.n.map(n=>n.y),x0=Math.min(...xs),y0=Math.min(...ys),x1=Math.max(...xs)+W,y1=Math.max(...ys)+H+40,w=cv.clientWidth,h=cv.clientHeight,z=Math.min(1.5,Math.max(.25,Math.min((w-80)/(x1-x0),(h-80)/(y1-y0))));V.z=z;V.x=(w-(x1-x0)*z)/2-x0*z;V.y=(h-(y1-y0)*z)/2-y0*z;draw()}
+const CAT={Extraction:['miner','extr','well'],Production:['smelter','foundry','constructor','assembler','manufacturer','refinery','packager','blender','accel','converter','encoder'],Power:['bio','gen','fuel','geo','nuke','apa'],Logistics:['split','merge'],Storage:['stor','istor']};
+function ctx(x,y){const n=hitN(x,y),it=[];
+ if(n){if(!ms.has(n.id)){ms=new Set([n.id]);mse=new Set()}sel=n;selE=null;const ns=SS();
+  if(ns.length>1){const ids=new Set(ns.map(q=>q.id)),mc=ns.filter(q=>!PASS(q.t));
+   it.push([tr('nsel',ns.length)]);
+   if(mc.length){it.push([tr('oc_all')]);[50,100,150,200,250].forEach(c=>it.push([c+'%',()=>{mc.forEach(q=>q.c=c);upd()}]))}
+   if(ns.every(q=>q.t==n.t)&&!PASS(n.t)&&!isG(n.t)&&!EX(n.t)){it.push([tr('rec_all')]);Object.keys(R).filter(k=>R[k][1]==n.t).forEach(k=>it.push([R[k][0],()=>{ns.forEach(q=>q.r=k);upd()}]))}
+   it.push([tr('align')]);[['al_l','l'],['al_r','r'],['al_t','t'],['al_b','b'],['al_cx','cx'],['al_cy','cy'],['al_dh','dh'],['al_dv','dv']].forEach(([l,m])=>it.push([tr(l),()=>{align(ns,m);upd()}]));
+   it.push([tr('belts_between')]);BELT.forEach((c,i)=>it.push(['Mk.'+(i+1)+' · '+c+'/min',()=>{S.e.forEach(e=>{if(ids.has(e.a)&&ids.has(e.b)||mse.has(e))e.t=i+1});upd()}]));it.push([tr('auto_tier'),()=>{for(let i=0;i<4;i++){flows();S.e.forEach(e=>{if(ids.has(e.a)&&ids.has(e.b)||mse.has(e))e.t=fit(e)})}upd()}]);
+   it.push([tr('actions')],[tr('dup'),dup],[tr('delete'),del]);return it}
+  const t=n.t,pass=PASS(t);it.push([B[t].n]);
+  if(EX(t)){it.push([tr('material')]);OPT(t).forEach(k=>it.push([dot(n.r,k)+I[k],()=>{n.r=k;upd()}]));
+   it.push([tr('purity')]);[0.5,1,2].forEach(u=>it.push([dot(n.u,u)+PUR[u],()=>{n.u=u;upd()}]));
+   if(t=='well'){it.push([tr('sat')]);[1,3,6,8,10].forEach(m=>it.push([dot(n.m,m)+m,()=>{n.m=m;upd()}]))}
+   if(t=='miner'){it.push([tr('mtier')]);[1,2,3].forEach(m=>it.push([dot(n.m,m)+'Mk.'+m+' · '+MR[m-1]+tr('base'),()=>{n.m=m;upd()}]))}}
+  else if(isG(t)){if(n.r){it.push([tr('fuel')]);Object.keys(GF[t][1]).forEach(k=>it.push([dot(n.r,k)+I[k],()=>{n.r=k;upd()}]))}if(t=='geo'){it.push([tr('purity')]);[0.5,1,2].forEach(u=>it.push([dot(n.u,u)+PUR[u],()=>{n.u=u;upd()}]))}}
+  else if(!pass){it.push([tr('recipe')]);Object.keys(R).filter(k=>R[k][1]==t).forEach(k=>it.push([dot(n.r,k)+R[k][0],()=>{n.r=k;upd()}]))}
+  if(!pass){it.push([tr('oc')]);[50,100,150,200,250].forEach(c=>it.push([dot(n.c,c)+c+'%',()=>{n.c=c;upd()}]))}
+  if(SLOT[t]){it.push([tr('sloops')]);for(let i=0;i<=SLOT[t];i++)it.push([dot(n.s||0,i)+i+' / '+SLOT[t]+' · ×'+fmt(1+i/SLOT[t]),()=>{n.s=i;upd()}])}
+  {const inf=flows();outItems(n,inf).slice(0,2).forEach(k=>{const us=usesOf(k);if(us.length){it.push([tr('nx_uses',I[k])]);us.slice(0,16).forEach(e=>it.push([entryLabel(e,supply(n,k,inf)),()=>spawn({t:e.t,r:e.r},n.x+W/2+220,n.y+H/2,n)]))}})}
+  it.push([tr('actions')]);if(t=='split'||t=='merge')it.push([tr('rotate'),()=>{n.o=((n.o||0)+1)%4;mig();upd()}]);it.push([tr('dup'),dup],[tr('delete'),del]);return it}
+ const e=hitE(x,y);
+ if(e){if(!mse.has(e)){mse=new Set([e]);ms=new Set();sel=null}selE=e;const L=[...mse].filter(q=>S.e.includes(q));
+  if(L.length>1||ms.size){it.push([tr('nsel',L.length+ms.size)],[tr('btier')]);BELT.forEach((c,i)=>it.push(['Mk.'+(i+1)+' · '+c+'/min',()=>{L.forEach(q=>q.t=i+1);upd()}]));it.push([tr('actions')],[tr('auto_fit'),()=>{for(let i=0;i<4;i++){flows();L.forEach(q=>q.t=fit(q))}upd()}],[tr('delete'),del]);return it}
+  sel=null;ms=new Set();it.push([tr('btier')]);BELT.forEach((c,i)=>it.push([dot(e.t,i+1)+'Mk.'+(i+1)+' · '+c+'/min',()=>{e.t=i+1;upd()}]));it.push([tr('actions')],[tr('auto_fit'),()=>{e.t=fit(e);upd()}],[tr('del_belt'),del]);return it}
+ sel=selE=null;ms=new Set();mse=new Set();let k=0;
+ Object.keys(CAT).forEach(c=>{it.push([tr('cat_'+c)]);CAT[c].forEach(t=>it.push([B[t].n,()=>add(t,x+(k++)*80,y)]))});
+ it.push([tr('edit')],[tr('undo2'),undo],[tr('redo2'),redo],[tr('selall'),()=>{ms=new Set(S.n.map(n=>n.id));mse=new Set(S.e);sel=S.n[S.n.length-1]||null;panel();draw()}]);
+ it.push([tr('view')],[tr('fit2'),fitView],[tr('ab2'),()=>$('ab').click()]);return it}
+$('cw').oncontextmenu=e=>e.preventDefault();
+function toGroups(it){const g=[];it.forEach(x=>{if(!x[1])g.push({l:x[0],it:[]});else if(g.length)g[g.length-1].it.push(x)});return g.filter(q=>q.it.length)}
+function closeRad(){if(rad){rad.el.remove();rad=null}}
+function openRad(){if(!rm)return;const it=ctx(rm.w[0],rm.w[1]);draw();panel();const G=toGroups(it);if(!G.length)return;
+ const cr=$('cw').getBoundingClientRect(),cX=Math.max(120,Math.min(cr.width-120,rm.cx-cr.left)),cY=Math.max(110,Math.min(cr.height-110,rm.cy-cr.top)),R0=92;
+ const el=document.createElement('div');el.id='rad';el.style.left=cX+'px';el.style.top=cY+'px';el.innerHTML='<div class="ring"></div><div class="dot"></div>';$('cw').appendChild(el);rad={el,hi:null,multi:0};
+ let fly=null;
+ const show=i=>{if(fly)fly.remove();const g=G[i],FW=170,h=Math.min(320,g.it.length*28);fly=document.createElement('div');fly.className='fly';
+  let l=g.x>=-5?g.x+70:g.x-70-FW,t=g.y-h/2;l=Math.max(4-cX,Math.min(cr.width-FW-4-cX,l));t=Math.max(4-cY,Math.min(cr.height-h-4-cY,t));fly.style.left=l+'px';fly.style.top=t+'px';
+  g.it.forEach(([lb,fn])=>{const d=document.createElement('div');d.className='ri';d.textContent=lb;
+   d.onmouseenter=()=>{rad.hi=fn;d.classList.add('hot')};d.onmouseleave=()=>{rad.hi=null;d.classList.remove('hot')};
+   d.onmousedown=e=>{if(e.button==0){e.stopPropagation();e.preventDefault();rad.multi=1;fn();d.style.opacity=.6;setTimeout(()=>d.style.opacity=1,150)}};fly.appendChild(d)});el.appendChild(fly)};
+ G.forEach((g,i)=>{const a=-Math.PI/2+i*2*Math.PI/G.length;g.x=Math.cos(a)*R0;g.y=Math.sin(a)*R0;const d=document.createElement('div');d.className='rp';d.textContent=g.l;d.style.left=g.x+'px';d.style.top=g.y+'px';
+  d.onmouseenter=()=>{el.querySelectorAll('.rp').forEach(q=>q.classList.remove('hot'));d.classList.add('hot');rad.hi=null;show(i)};el.appendChild(d)})}
+function finishRM(ev){if(!rm)return;clearTimeout(rm.t);const r=rm;rm=null;
+ if(rad){const fn=rad.hi,m=rad.multi;closeRad();if(!m&&fn)fn();return}
+ const it=ctx(r.w[0],r.w[1]);draw();panel();menu(ev,it)}
+$('pal').ondragstart=e=>{const b=e.target.closest('.pb');if(b)e.dataTransfer.setData('text/plain','sfp:'+b.dataset.t)};
+$('cw').ondragover=e=>e.preventDefault();
+$('cw').ondrop=e=>{e.preventDefault();const d=e.dataTransfer.getData('text/plain');if(d.startsWith('sfp:')&&B[d.slice(5-1)]){const[x,y]=M(e);add(d.slice(4),x,y)}};
+$('un').onclick=()=>undo();$('rd').onclick=()=>redo();$('fv').onclick=fitView;
+$('ab').onclick=()=>{for(let i=0;i<4;i++){flows();S.e.forEach(e=>e.t=fit(e))}upd()};
+function add(t,px,py){const d=defR(t),cxm=px!=null?px:(cv.clientWidth/2-V.x)/V.z,cym=py!=null?py:(cv.clientHeight/2-V.y)/V.z;
+ const n={id:S.id++,t,r:d,x:Math.round((cxm-W/2)/20)*20,y:Math.round((cym-H/2)/20)*20,c:100,m:1,u:t=='miner'||t=='extr'&&d=='crude'?defPU():1};S.n.push(n);ms=new Set([n.id]);mse=new Set();sel=n;selE=null;upd()}
+const snap=()=>JSON.stringify({n:S.n,e:S.e.map(e=>({a:e.a,b:e.b,ap:e.ap,bp:e.bp,t:e.t,wy:e.wy})),id:S.id});let HS=[];
+let HI=-1;
+function save(){const s=snap();if(HS[HI]!==s){HS=HS.slice(0,HI+1);HS.push(s);if(HS.length>100)HS.shift();HI=HS.length-1}try{localStorage.setItem('sfp',s)}catch(e){}}
+function load(i){HI=i;const d=JSON.parse(HS[i]);S={n:d.n,e:d.e,id:d.id};sel=selE=null;ms=new Set();mse=new Set();try{localStorage.setItem('sfp',HS[i])}catch(e){}draw();panel()}
+function undo(){if(HI>0)load(HI-1)}function redo(){if(HI<HS.length-1)load(HI+1)}
+function upd(){save();draw();panel()}
+// ===== suggestions: what uses an item / what makes it =====
+const ORD=['smelter','foundry','constructor','assembler','manufacturer','refinery','packager','blender','accel','converter','encoder','bio','gen','fuel','geo','nuke'];
+const CONS={};
+for(const k in R)for(const i in R[k][3])(CONS[i]=CONS[i]||[]).push({t:R[k][1],r:k,per:R[k][3][i]*60/R[k][2],g:0});
+for(const g in GF)for(const i in GF[g][1])(CONS[i]=CONS[i]||[]).push({t:g,r:i,per:GF[g][1][i],g:1});
+for(const i in CONS)CONS[i].sort((a,b)=>ORD.indexOf(a.t)-ORD.indexOf(b.t));
+const usesOf=i=>CONS[i]||[];
+function makersOf(item){const o=[];
+ if(RAW.includes(item))o.push({t:'miner',r:item,name:I[item]});
+ if(item=='water'||item=='crude')o.push({t:'extr',r:item,name:I[item]});
+ if(item=='water'||item=='crude'||item=='nitrogen')o.push({t:'well',r:item,name:I[item]});
+ const main=[],by=[];for(const k in R)if(R[k][4][item])(Object.keys(R[k][4])[0]==item?main:by).push({t:R[k][1],r:k,name:R[k][0],out:R[k][4][item]*60/R[k][2],by:Object.keys(R[k][4])[0]!=item});
+ return o.concat(main,o.length||main.length?[]:by)}
+function outItems(n,inf){if(PASS(n.t)){const f=(inf&&inf[n.id])||{};return Object.keys(f).filter(k=>f[k]>.01).sort((a,b)=>f[b]-f[a])}return Object.keys(io(n).o)}
+const supply=(n,k,inf)=>PASS(n.t)?((inf&&inf[n.id]&&inf[n.id][k])||0):(io(n).o[k]||0);
+const entryLabel=(e,sup)=>(e.g?tr('burn'):R[e.r][0])+' · '+B[e.t].n+' · '+fmt(e.per)+'/min'+(sup>0?' · '+tr('fits',fmt(sup/e.per)):'');
+function freeSpot(x,y,ex){const bad=(a,b)=>S.n.some(q=>q!==ex&&Math.abs(q.x-a)<100&&Math.abs(q.y-b)<100);for(let i=0;i<30;i++){const d=Math.ceil(i/2)*100*(i%2?1:-1);if(!bad(x,y+d))return[x,y+d]}return[x,y]}
+function mk(t,px,py,rec){const n={id:S.id++,t,r:rec||defR(t),x:Math.round((px-W/2)/20)*20,y:Math.round((py-H/2)/20)*20,c:100,m:1,u:t=='miner'||t=='extr'&&(rec||defR(t))=='crude'?defPU():1};S.n.push(n);return n}
+// place a machine at (px,py) (its centre) and belt it to / from `from`
+function spawn(opt,px,py,from,port,upstream){const n0=mk(opt.t,px,py,opt.r),p=freeSpot(n0.x,n0.y,n0);n0.x=p[0];n0.y=p[1];
+ if(from){if(upstream)connect(n0.id,from.id);else connect(from.id,n0.id,port)}
+ ms=new Set([n0.id]);mse=new Set();sel=n0;selE=null;upd();return n0}
+function dropMenu(ev,src,port,wx,wy){const inf=flows(),its=outItems(src,inf),it=[];
+ its.forEach(x=>{const sup=supply(src,x,inf);it.push([tr('drop_hdr',I[x])+(sup>0?' · '+fmt(sup)+'/min':'')]);
+  const us=usesOf(x);if(!us.length)it.push([tr('nx_none')]);
+  us.forEach(e=>it.push([entryLabel(e,sup),()=>spawn({t:e.t,r:e.r},wx,wy,src,port),iconURL(e.t)]))});
+ it.push([tr('nx_logi')]);['split','merge','stor','istor'].forEach(t=>it.push([B[t].n,()=>spawn({t,r:defR(t)},wx,wy,src,port),iconURL(t)]));
+ menu(ev,it)}
+let SG=[];
+const sgBtn=(t,label,fn,small)=>{SG.push(fn);return `<button class="sg${small?' mini':''}" data-s="${SG.length-1}"><img src="${iconURL(t)}" width="16" height="16">${label}</button>`};
+function nextPanel(inf){const el=$('nx'),ns=SS();SG=[];
+ if(ns.length!=1||!sel){el.innerHTML=`<div class="mu">${tr('nx_hint')}</div>`;return}
+ const n=sel;let h='';
+ if(!PASS(n.t)){const x=io(n);for(const k in x.i){const have=(inf[n.id]&&inf[n.id][k])||0;if(have<x.i[k]*.99){
+  h+=`<div class="nh bad">${ii(k)}${tr('nx_needs',I[k],fmt(x.i[k]),fmt(have))}</div>`;const mm=makersOf(k);if(!mm.length)h+=`<div class="mu">${tr('nx_gather')}</div>`;
+  mm.forEach(m=>{h+=sgBtn(m.t,`${m.name} · ${B[m.t].n}`+(m.out?` · +${fmt(m.out)}/min`:'')+(m.by?` · ${tr('byprod')}`:''),()=>spawn({t:m.t,r:m.r},n.x+W/2-220,n.y+H/2,n,null,true))})}}}
+ outItems(n,inf).forEach(k=>{const sup=supply(n,k,inf);h+=`<div class="nh">${ii(k)}${tr('nx_uses',I[k])}${sup>0?` <span class="mu">(${fmt(sup)}/min)</span>`:''}</div>`;
+  const us=usesOf(k);if(!us.length)h+=`<div class="mu">${tr('nx_none')}</div>`;
+  us.forEach(e=>{h+=sgBtn(e.t,entryLabel(e,sup),()=>spawn({t:e.t,r:e.r},n.x+W/2+220,n.y+H/2,n))})});
+ h+=`<div class="nh">${tr('nx_logi')}</div><div class="row">`+['split','merge','stor'].map(t=>sgBtn(t,B[t].n,()=>spawn({t,r:defR(t)},n.x+W/2+220,n.y+H/2,n),1)).join('')+'</div>';
+ el.innerHTML=h;el.querySelectorAll('.sg').forEach(b=>b.onclick=()=>SG[+b.dataset.s]())}
+// ===== build materials list =====
+let BM='items';
+function expand(it,q,acc,seen){
+ if(HAND[it]){for(const i in HAND[it])expand(i,HAND[it][i]*q,acc,[...seen,it]);return}
+ const k=prodOf[it];
+ if(!k||it=='shard'||seen.includes(it)){acc[it]=(acc[it]||0)+q;return}
+ const r=R[k],cyc=q/r[4][it];
+ for(const i in r[3])expand(i,r[3][i]*cyc,acc,[...seen,it])}
+function costList(nodes){const tot={},cnt={};
+ nodes.forEach(n=>{const c=cost(n);for(const k in c)tot[k]=(tot[k]||0)+c[k];const sh=shards(n);if(sh)tot.shard=(tot.shard||0)+sh;if(n.s&&SLOT[n.t])tot.sloop=(tot.sloop||0)+Math.min(n.s,SLOT[n.t]);
+  const nm=n.t=='miner'?B.miner.n+' Mk.'+n.m:B[n.t].n;cnt[nm]=(cnt[nm]||0)+1});
+ let list=tot;if(BM=='raw'){list={};for(const k in tot)expand(k,tot[k],list,[])}
+ const rows=Object.keys(list).filter(k=>list[k]>1e-6).sort((a,b)=>list[b]-list[a]||I[a].localeCompare(I[b])).map(k=>[k,Math.ceil(list[k]-1e-6)]);
+ return{cnt,rows}}
+const bomData=()=>costList(S.n);
+const nf=v=>v.toLocaleString(LANG=='de'?'de-DE':'en-US');
+function costHTML(nodes){const{cnt,rows}=costList(nodes);
+ return `<div class="row"><button data-bm="items" class="${BM=='items'?'on':''}">${tr('bom_items')}</button><button data-bm="raw" class="${BM=='raw'?'on':''}">${tr('bom_raw')}</button></div>`+
+  `<div class="mu" style="margin:4px 0">${Object.keys(cnt).map(k=>cnt[k]+'× '+k).join(' · ')}</div>`+
+  '<table>'+rows.map(([k,q])=>`<tr><td>${ii(k)}${I[k]}</td><td>${nf(q)}</td></tr>`).join('')+'</table>'}
+function wireBM(el){el.querySelectorAll('[data-bm]').forEach(b=>b.onclick=()=>{BM=b.dataset.bm;panel();if(calcShown&&!$('ta'))$('cg').onclick()})}
+function bomPanel(){const el=$('bom');
+ if(!S.n.length){el.innerHTML=`<span class="mu">${tr('bom_empty')}</span>`;return}
+ const{rows}=costList(S.n);
+ el.innerHTML=costHTML(S.n)+`<div class="row"><button id="bcp">${tr('bom_copy')}</button></div><div class="mu" style="margin-top:4px">${tr('bom_note')}</div>`;
+ wireBM(el);
+ $('bcp').onclick=()=>{const t=rows.map(([k,q])=>q+'× '+I[k]).join('\n');const b=$('bcp'),ok=()=>{b.textContent=tr('bom_copied');setTimeout(()=>{b.textContent=tr('bom_copy')},1500)},fb=()=>{$('co').innerHTML='<textarea id="ta" style="width:100%;height:90px">'+t+'</textarea>'};
+  try{navigator.clipboard.writeText(t).then(ok,fb)}catch(e){fb()}}}
+function panel(){
+ const inf=flows();let cons=0,gen=0;const prod={},need={};
+ S.n.forEach(n=>{const p=pow(n);p<0?gen-=p:cons+=p;const x=io(n);for(const k in x.o)prod[k]=(prod[k]||0)+x.o[k];for(const k in x.i)need[k]=(need[k]||0)+x.i[k]});
+ $('pw').innerHTML=`<table><tr><td>${tr('cons')}</td><td>${fmt(cons)} MW</td></tr><tr><td>${tr('gen')}</td><td>${fmt(gen)} MW</td></tr><tr><td>${tr('net')}</td><td class="${gen>=cons?'ok':'bad'}">${fmt(gen-cons)} MW</td></tr></table>`;
+ const ks=[...new Set([...Object.keys(prod),...Object.keys(need)])];
+ $('bal').innerHTML=ks.length?'<table>'+ks.map(k=>{const d=(prod[k]||0)-(need[k]||0);return`<tr><td>${ii(k)}${I[k]}</td><td class="mu">${fmt(prod[k]||0)}/${fmt(need[k]||0)}</td><td class="${d<-.05?'bad':'ok'}">${d>0?'+':''}${fmt(d)}</td></tr>`}).join('')+`</table><div class="mu">${tr('bal_note')}</div>`:`<span class="mu">${tr('bal_empty')}</span>`;
+ const s=$('sel'),ns=SS(),es=[...mse].filter(e=>S.e.includes(e));
+ if(ns.length+es.length>1){const mc=ns.filter(q=>!PASS(q.t)),pw=ns.reduce((a,q)=>a+pow(q),0),cnt={};ns.forEach(q=>cnt[B[q.t].n]=(cnt[B[q.t].n]||0)+1);
+  let h=`<b>${tr('nsel',ns.length+es.length)}</b>`;
+  if(ns.length)h+=`<div class="mu">${Object.keys(cnt).map(k=>cnt[k]+'× '+k).join(', ')}<br>${tr('power')}: ${fmt(Math.abs(pw))} MW ${pw<0?tr('generated'):''}</div>`+(mc.length?`<div class="row"><span id="kbl">${tr('clock_all')}</span><input id="kb" type="range" min="1" max="250" value="${mc[0].c}"></div>`:'');
+  if(ns.length>1)h+=`<div class="row"><button class="mini" data-a="l">${tr('ab_l')}</button><button class="mini" data-a="cx">${tr('ab_cx')}</button><button class="mini" data-a="r">${tr('ab_r')}</button></div><div class="row"><button class="mini" data-a="t">${tr('ab_t')}</button><button class="mini" data-a="cy">${tr('ab_cy')}</button><button class="mini" data-a="b">${tr('ab_b')}</button></div><div class="row"><button class="mini" data-a="dh">${tr('b_dh')}</button><button class="mini" data-a="dv">${tr('b_dv')}</button></div>`;
+  if(es.length){const ld=es.reduce((a,e)=>a+Object.values(e.fl||{}).reduce((x,y)=>x+y,0),0);
+   h+=`<div class="nh">${tr('nbelts',es.length)} · ${fmt(ld)}/min</div><div class="row"><select id="mbt"><option value="">${tr('set_tier')}</option>${BELT.map((c,i)=>`<option value="${i+1}">Mk.${i+1} (${c}/min)</option>`).join('')}</select><button id="mba" class="mini">${tr('auto_tier')}</button></div>`}
+  h+=`<div class="row">${ns.length?`<button id="bd">${tr('b_dup')}</button>`:''}<button id="bx">${tr('b_del')}</button></div>`;
+  if(ns.length)h+=`<div class="nh">${tr('sel_cost')}</div>`+costHTML(ns);
+  s.innerHTML=h;wireBM(s);
+  if($('kb')){$('kb').oninput=e=>{mc.forEach(q=>q.c=+e.target.value);$('kbl').textContent=tr('clock_all')+' '+e.target.value+'%';draw()};$('kb').onchange=()=>upd()}
+  s.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{align(ns,b.dataset.a);upd()});if($('bd'))$('bd').onclick=dup;$('bx').onclick=del;
+  if($('mbt'))$('mbt').onchange=e=>{if(e.target.value){es.forEach(q=>q.t=+e.target.value);upd()}};
+  if($('mba'))$('mba').onclick=()=>{for(let i=0;i<4;i++){flows();es.forEach(q=>q.t=fit(q))}upd()}}
+ else if(sel&&ns.length){const n=sel,t=n.t,pass=PASS(t);let h=`<b>${B[t].n}</b>`;
+  if(!pass){h+=`<div class="row"><span id="kl">${tr('clock',fmt(n.c))}</span><input id="k" type="range" min="1" max="250" value="${n.c}"></div>`;
+   h+=`<div class="mu">${tr('pw_mult',fmt(Math.pow(n.c/100,1.3219)))}${shards(n)?' '+tr('shards',shards(n)):''}</div>`;}
+  if(SLOT[t])h+=`<div class="row"><span>${tr('sloops')}</span><select id="sl">${Array.from({length:SLOT[t]+1},(_,i)=>`<option value="${i}"${(n.s||0)==i?' selected':''}>${i} / ${SLOT[t]} · ×${fmt(1+i/SLOT[t])}</option>`).join('')}</select></div>`;
+  if(t=='miner')h+=`<div class="row"><select id="mk">${[1,2,3].map(i=>`<option value="${i}"${n.m==i?' selected':''}>Mk.${i}</option>`)}</select></div>`;
+  if(t=='well')h+=`<div class="row"><span>${tr('sat')}</span><select id="mk">${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option${n.m==i?' selected':''}>${i}</option>`)}</select></div>`;
+  if(t=='geo')h+=`<div class="row"><select id="pu">${Object.keys(PUR).map(k=>`<option value="${k}"${n.u==k?' selected':''}>${PUR[k]}</option>`)}</select></div>`;
+  if(EX(t))h+=`<div class="row"><select id="rs">${OPT(t).map(k=>`<option value="${k}"${n.r==k?' selected':''}>${I[k]}</option>`)}</select><select id="pu">${Object.keys(PUR).map(k=>`<option value="${k}"${n.u==k?' selected':''}>${PUR[k]}</option>`)}</select></div>`;
+  else if(isG(t)){if(n.r)h+=`<div class="row"><select id="rs">${Object.keys(GF[t][1]).map(k=>`<option value="${k}"${n.r==k?' selected':''}>${I[k]}</option>`)}</select></div>`}
+  else if(!pass)h+=`<div class="row"><select id="rs">${Object.keys(R).filter(k=>R[k][1]==t).map(k=>`<option value="${k}"${n.r==k?' selected':''}>${R[k][0]}</option>`)}</select></div>`;
+  if(t=='split'||t=='merge')h+=`<div class="row"><button id="rot">${tr('rotate')}</button></div>`;
+  if(t=='stor'||t=='istor')h+=`<div class="mu">${tr(t=='stor'?'slots_stor':'slots_istor',SLOTS[t])}<br>${tr('cont_note')}</div>`;
+  const x=io(n);const L=o=>Object.keys(o).map(k=>`${fmt(o[k])} ${I[k]}`).join(', ');
+  if(!pass)h+=`<div class="mu">${tr('in')}: ${L(x.i)||'—'}<br>${tr('out')}: ${L(x.o)||'—'}<br>${tr('power')}: ${fmt(Math.abs(pow(n)))} MW</div>`;
+  s.innerHTML=h;
+  if($('k')){$('k').oninput=e=>{n.c=+e.target.value;$('kl').textContent=tr('clock',fmt(n.c));draw()};$('k').onchange=()=>upd()};if($('mk'))$('mk').onchange=e=>{n.m=+e.target.value;upd()};
+  if($('rs'))$('rs').onchange=e=>{n.r=e.target.value;upd()};if($('pu'))$('pu').onchange=e=>{n.u=+e.target.value;upd()};if($('sl'))$('sl').onchange=e=>{n.s=+e.target.value;upd()};if($('rot'))$('rot').onclick=()=>{n.o=((n.o||0)+1)%4;mig();upd()}}
+ else if(es.length==1&&(selE=es[0]))s.innerHTML=`<b>${tr('belt_b')}</b><div class="row"><select id="et">${BELT.map((c,i)=>`<option value="${i+1}"${selE.t==i+1?' selected':''}>Mk.${i+1} (${c}/min)</option>`)}</select></div><div class="mu">${tr('carries',fmt(Object.values(selE.fl||{}).reduce((a,b)=>a+b,0)))}</div>`,$('et').onchange=e=>{selE.t=+e.target.value;upd()};
+ else s.innerHTML=`<span class="mu">${tr('none')}</span>`;
+ nextPanel(inf);bomPanel()}
+function upd2(){save();draw();const k=$('k').value;panel2()}
+function panel2(){const a=$('k');const v=a.value;panel();const b=$('k');if(b){b.value=v;b.focus()}}
+// calculator
+const prodOf={};for(const k in R){const o=Object.keys(R[k][4])[0];if(!MINED.includes(o))prodOf[o]=prodOf[o]||k}
+for(const k in R)for(const o in R[k][4])if(!MINED.includes(o))prodOf[o]=prodOf[o]||k;
+let calcShown=0;
+function buildCalc(){const v=$('ci').value;$('ci').innerHTML=Object.keys(prodOf).sort((a,b)=>I[a].localeCompare(I[b],LANG)).map(k=>`<option value="${k}">${I[k]}</option>`).join('');if(v&&prodOf[v])$('ci').value=v;
+ const mv=$('cmk').value||'1';$('cmk').innerHTML=[1,2,3].map(i=>`<option value="${i}">${B.miner.n} Mk.${i} · ${MR[i-1]}/min</option>`).join('');$('cmk').value=mv;
+ const pv=$('cpu').value||String(PU0);$('cpu').innerHTML=[2,1,0.5].map(k=>`<option value="${k}">${tr('nodes')}: ${PUR[k]}</option>`).join('');$('cpu').value=pv;
+ const lv=$('clay').value||(()=>{try{return localStorage.getItem('sfp_lay')||'man'}catch(e){return'man'}})();$('clay').innerHTML=`<option value="man">${tr('lay_m')}</option><option value="dir">${tr('lay_d')}</option>`;$('clay').value=lv;
+ const cv_=$('cmx').value||'100';$('cmx').innerHTML=[100,150,200,250].map((c,i)=>`<option value="${c}">${tr('mx_'+c)}</option>`).join('');$('cmx').value=cv_}
+const calcOpts=()=>({mk:+$('cmk').value||1,pu:+$('cpu').value||2,cmax:+$('cmx').value||100,sloops:Math.max(0,Math.floor(+$('csl').value||0)),exact:$('cuc').checked,lay:$('clay').value||'man'});
+const clk=x=>Math.min(250,Math.max(1,Math.ceil(x*10000-1e-6)/100));
+// plan a chain. Demand is worked out stage by stage from the product backwards, so that
+// Somersloops and overclocking in a late stage shrink everything that feeds it.
+function chainPlan(item,rate,o){o=o||{cmax:100,sloops:0,exact:true,mk:1};const cm=o.cmax/100;let left=o.sloops;
+ const dep={};(function go(it,d,seen){const k=prodOf[it];if(!k||seen.includes(it))return;dep[k]=Math.max(dep[k]??-1,d);for(const i in R[k][3])go(i,d+1,[...seen,it])})(item,0,[]);
+ const dem={[item]:rate},raw={},grp=[];let pw=0;
+ Object.keys(dep).sort((a,b)=>dep[a]-dep[b]).forEach(k=>{const r=R[k],t=r[1],sl=SLOT[t]||0;
+  let E=0;for(const it in r[4])if(prodOf[it]==k&&dem[it])E=Math.max(E,dem[it]/r[4][it]);if(E<=1e-9)return;
+  let n,F=0;
+  if(sl&&left>0){const nf=Math.max(1,Math.ceil(E/(2*cm)-1e-9));if(left>=nf*sl){n=nf;F=nf*sl}else{F=left;n=Math.max(Math.ceil(E/cm-F/sl-1e-9),Math.ceil(F/sl));F=Math.min(F,n*sl)}left-=F}
+  else n=Math.ceil(E/cm-1e-9);
+  n=Math.max(1,n);const c=o.exact?clk(E/(n+F/sl||n)):o.cmax,runs=c/100*n;
+  for(const i in r[3]){const q=r[3][i]*runs,pk=prodOf[i];if(pk&&dep[pk]>dep[k])dem[i]=(dem[i]||0)+q;else raw[i]=(raw[i]||0)+q}
+  const sp=[];for(let j=0,f=F;j<n;j++){const s=Math.min(sl,f);sp.push(s);f-=s}
+  sp.forEach(s=>pw+=B[t].p*Math.pow(c/100,1.321928)*Math.pow(1+(sl?s/sl:0),2));
+  grp.push({t,r:k,cnt:n,c,sp,F,E,d:dep[k]})});
+ return{grp,raw,pw,dep,sloopsLeft:left}}
+function chainGroups(P,o){const G=P.grp.map(g=>({...g})),hand=[],cm=o.cmax/100,maxD=Math.max(0,...G.map(g=>g.d));
+ for(const k in P.raw){const q=P.raw[k];let t,per;let u=1;if(RAW.includes(k)){t='miner';u=o.pu;per=MR[o.mk-1]*u}else if(k=='crude'){t='extr';u=o.pu;per=120*u}else if(k=='water'){t='extr';per=120}else{hand.push([k,q]);continue}
+  const n=Math.max(1,Math.ceil(q/(per*cm)-1e-6));G.push({t,r:k,cnt:n,c:o.exact?clk(q/n/per):o.cmax,sp:[],d:maxD+1,raw:1,u})}
+ return{G,hand}}
+const gNodes=(G,mk)=>G.flatMap(g=>Array.from({length:g.cnt},(_,i)=>({t:g.t,r:g.r,m:g.t=='miner'?mk:1,c:g.c,u:g.u||1,s:g.sp[i]||0})));
+function ratioHTML(G){let h='';
+ G.filter(g=>!g.raw).forEach(g=>{const it=Object.keys(R[g.r][4]).find(i=>prodOf[i]==g.r)||Object.keys(R[g.r][4])[0],out=R[g.r][4][it];
+  const us=G.filter(u=>!u.raw&&R[u.r][3][it]).map(u=>`${fmt(out/R[u.r][3][it])}× ${B[u.t].n} (${R[u.r][0]})`);
+  if(us.length)h+=`<div style="margin:2px 0">${ii(it)}1× ${B[g.t].n} → ${us.join(' · ')}</div>`});
+ G.filter(g=>g.raw&&g.t=='miner').forEach(g=>{const out=MR[calcOpts().mk-1]*calcOpts().pu,us=G.filter(u=>!u.raw&&R[u.r][3][g.r]).map(u=>`${fmt(out/R[u.r][3][g.r])}× ${B[u.t].n} (${R[u.r][0]})`);
+  if(us.length)h+=`<div style="margin:2px 0">${ii(g.r)}1× ${B.miner.n} Mk.${calcOpts().mk} → ${us.join(' · ')}</div>`});
+ return h?`<h4>${tr('ratios')}</h4><div class="mu">${h}</div>`:''}
+$('cg').onclick=()=>{calcShown=1;const o=calcOpts(),P=chainPlan($('ci').value,+$('cr').value,o),{G,hand}=chainGroups(P,o);
+ let h='<table>';for(const g of G.filter(g=>!g.raw))h+=`<tr><td>${ii(Object.keys(R[g.r][4])[0])}${R[g.r][0]}</td><td>${g.cnt}× ${B[g.t].n}${g.F?` · ⟡${g.F}`:''}</td><td class="mu">${fmt(g.c)}%</td></tr>`;
+ h+=`</table><h4>${tr('raw_min')}</h4><table>`;for(const k in P.raw){const g=G.find(g=>g.raw&&g.r==k);h+=`<tr><td>${ii(k)}${I[k]}</td><td>${fmt(P.raw[k])}</td><td class="mu">${g?g.cnt+'× '+(g.t=='miner'?'Mk.'+o.mk+' '+B.miner.n:tr('ext'))+(g.u!=1?' · '+PUR[g.u]:'')+' · '+fmt(g.c)+'%':k=='nitrogen'?tr('well'):tr('gather')}</td></tr>`}
+ const used=o.sloops-P.sloopsLeft,nm=G.reduce((a,g)=>a+g.cnt,0);
+ $('co').innerHTML=h+`</table><div class="mu">${tr('sum_line',nm,fmt(P.pw),fmt(P.pw/75))}${used?' · '+tr('sl_used',used):''}</div><button id="cb2" class="on" style="width:100%;margin-top:6px">${tr('build_go')}</button>`+ratioHTML(G)+`<h4>${tr('calc_build')}</h4>`+costHTML(gNodes(G,o.mk).concat(o.lay=='man'?manExtras(G):[]))+`<div class="mu" style="margin-top:4px">${tr('calc_note')}</div>`;wireBM($('co'));$('cb2').onclick=autoBuild};
+// place the whole chain on the canvas, wired up, with machines arranged to keep belts short and uncrossed
+function autoBuildDirect(){const item=$('ci').value,rate=+$('cr').value,o=calcOpts();if(!(rate>0))return;
+ const P=chainPlan(item,rate,o),{G,hand}=chainGroups(P,o),maxD=Math.max(0,...G.map(g=>g.d)),colW=280,rowH=110,gap=60;
+ const outOf=g=>g.raw?[g.r]:Object.keys(prodOf).filter(it=>prodOf[it]==g.r),ins=g=>g.raw?[]:Object.keys(R[g.r][3]);
+ for(let d=0;d<=maxD+1;d++){const col=G.filter(g=>g.d==d);
+  col.forEach(g=>{const users=G.filter(u=>u.cy!=null&&ins(u).some(i=>outOf(g).includes(i)));g.ty=users.length?users.reduce((a,u)=>a+u.cy,0)/users.length:0});
+  col.sort((a,b)=>a.ty-b.ty);const tot=col.reduce((a,g)=>a+g.cnt*rowH,0)+gap*(col.length-1),mid=col.length?col.reduce((a,g)=>a+g.ty,0)/col.length:0;let y=mid-tot/2;
+  col.forEach(g=>{g.y0=y;g.cy=y+g.cnt*rowH/2;y+=g.cnt*rowH+gap})}
+ const bx=S.n.length?Math.max(...S.n.map(n=>n.x))+360:Math.round(((40-V.x)/V.z)/20)*20,nodes=[],NN={},cols={};
+ G.forEach(g=>{g.nodes=[];for(let i=0;i<g.cnt;i++){const n={id:S.id++,t:g.t,r:g.r,x:Math.round((bx+(maxD+1-g.d)*colW)/20)*20,y:g.y0+i*rowH,c:g.c,m:g.t=='miner'?o.mk:1,u:g.u||1,s:g.sp[i]||0};S.n.push(n);g.nodes.push(n);nodes.push(n);NN[n.id]=n;(cols[g.d]=cols[g.d]||[]).push(n)}});
+ const e0=S.e.length,items=new Set();G.forEach(g=>ins(g).forEach(i=>items.add(i)));
+ const wire=()=>{S.e.length=e0;items.forEach(k=>{const pg=G.find(g=>outOf(g).includes(k));if(!pg)return;
+  const Pn=pg.nodes.slice().sort((a,b)=>a.y-b.y),Cn=G.filter(g=>ins(g).includes(k)).flatMap(g=>g.nodes).sort((a,b)=>a.y-b.y);
+  const sup=Pn.map(n=>io(n).o[k]||0),dem=Cn.map(n=>io(n).i[k]||0);let i=0,j=0,s=sup[0],d=dem[0];
+  while(i<Pn.length&&j<Cn.length){connect(Pn[i].id,Cn[j].id,'r','l',1);const f=Math.min(s,d);s-=f;d-=f;if(s<=1e-6&&i<Pn.length-1){i++;s=sup[i]}else if(s<=1e-6&&d>1e-6)break;if(d<=1e-6){j++;d=dem[j]}}})};
+ const segs=()=>S.e.slice(e0).map(e=>{const a=NN[e.a],b=NN[e.b];return[a.x+W,a.y+H/2,b.x,b.y+H/2,e.a,e.b]});
+ const ccw=(ax,ay,bx_,by_,cx_,cy_)=>(cy_-ay)*(bx_-ax)>(by_-ay)*(cx_-ax);
+ const crossings=()=>{const L=segs();let c=0;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a[4]==b[4]||a[5]==b[5]||a[4]==b[5]||a[5]==b[4])continue;
+  if(ccw(a[0],a[1],b[0],b[1],b[2],b[3])!=ccw(a[2],a[3],b[0],b[1],b[2],b[3])&&ccw(a[0],a[1],a[2],a[3],b[0],b[1])!=ccw(a[0],a[1],a[2],a[3],b[2],b[3]))c++}
+  let len=0;L.forEach(s=>len+=Math.abs(s[3]-s[1]));return c*1e6+len};
+ wire();let best={sc:crossings(),ys:nodes.map(n=>n.y)};
+ const ds=Object.keys(cols).map(Number).sort((a,b)=>b-a);
+ for(let round=0;round<8;round++){const order=round%2?ds.slice().reverse():ds;
+  order.forEach(d=>{const col=cols[d],nb={};col.forEach(n=>nb[n.id]=[]);
+   S.e.slice(e0).forEach(e=>{if(nb[e.a])nb[e.a].push(NN[e.b].y);if(nb[e.b])nb[e.b].push(NN[e.a].y)});
+   const bc=n=>nb[n.id].length?nb[n.id].reduce((a,b)=>a+b,0)/nb[n.id].length:n.y;
+   const sorted=col.slice().sort((a,b)=>bc(a)-bc(b)||a.y-b.y),mid=sorted.reduce((a,n)=>a+bc(n),0)/sorted.length,top=mid-(sorted.length-1)*rowH/2;
+   sorted.forEach((n,i)=>n.y=top+i*rowH)});
+  wire();const sc=crossings();if(sc<best.sc)best={sc,ys:nodes.map(n=>n.y)}}
+ nodes.forEach((n,i)=>n.y=best.ys[i]);wire();
+ const by=S.n.length>nodes.length?Math.min(...S.n.filter(n=>!NN[n.id]).map(n=>n.y)):Math.round(((40-V.y)/V.z)/20)*20,minY=Math.min(...nodes.map(n=>n.y));
+ nodes.forEach(n=>n.y=Math.round((n.y-minY+by)/20)*20);
+ const ne=S.e.slice(e0);ne.forEach(e=>e.t=6);for(let it=0;it<20;it++){flows();let ch=0;ne.forEach(e=>{const t=fit(e);if(t!=e.t){e.t=t;ch=1}});if(!ch)break}
+ ms=new Set(nodes.map(n=>n.id));mse=new Set(ne);sel=nodes[nodes.length-1]||null;selE=null;upd();fitView();
+ $('cg').onclick();$('co').insertAdjacentHTML('afterbegin',`<div class="ok" style="margin-bottom:6px">${tr('built',nodes.length,ne.length)}</div>`+(hand.length?`<div class="bad" style="margin-bottom:6px">${tr('hand_note',hand.map(([k,q])=>fmt(q)+'/min '+I[k]).join(', '))}</div>`:''))}
+function buildPal(){$('pal').innerHTML=Object.keys(CAT).map(c=>`<div class="mu" style="font-size:10px;margin:6px 0 3px;text-transform:uppercase">${tr('cat_'+c)}</div>`+CAT[c].map(t=>`<div class="pb" draggable="true" data-t="${t}" title="${tr('pal_tip')}"><span><img draggable="false" src="${iconURL(t)}" width="22" height="22" style="vertical-align:middle;margin-right:6px;pointer-events:none">${B[t].n}</span><span class="mu">${B[t].p>0?B[t].p+' MW':B[t].p<0?'+'+-B[t].p:''}</span></div>`).join('')).join('')}
+function applyLang(l){
+ if(l){LANG=l;try{localStorage.setItem('sfp_lang',l)}catch(e){}}
+ const de=LANG=='de';
+ document.documentElement.lang=LANG;
+ Object.assign(I,de?{...I_EN,...ID}:I_EN);
+ for(const k in R)R[k][0]=de?recDE(k):RN_EN[k];
+ for(const k in B)B[k].n=de?(BN_DE[k]||BN_EN[k]):BN_EN[k];
+ Object.assign(PUR,PUR_L[LANG]);
+ document.querySelectorAll('[data-i]').forEach(e=>e.textContent=tr(e.dataset.i));
+ document.querySelectorAll('[data-ti]').forEach(e=>e.title=tr(e.dataset.ti));
+ document.querySelectorAll('#lgw button').forEach(b=>b.classList.toggle('on',b.dataset.l==LANG));
+ const c=$('clr');c.textContent=tr(c.dataset.s?'sure':'clear');$('bs').textContent=tr(BS=='sq'?'bs_sq':'bs_cv');
+ buildPal();buildCalc();
+ if(calcShown&&!$('ta'))$('cg').onclick();
+ panel();draw()}
+document.querySelectorAll('#lgw button').forEach(b=>b.onclick=()=>applyLang(b.dataset.l));
+$('bs').onclick=()=>{BS=BS=='sq'?'cv':'sq';try{localStorage.setItem('sfp_bs',BS)}catch(e){}$('bs').textContent=tr(BS=='sq'?'bs_sq':'bs_cv');draw()};
+$('clay').onchange=()=>{try{localStorage.setItem('sfp_lay',$('clay').value)}catch(e){}if(calcShown&&!$('ta'))$('cg').onclick()};
+function manExtras(G){const o=[];let sp=0,mg=0;G.forEach(g=>{sp+=(g.raw?0:Object.keys(R[g.r][3]).length)*g.cnt;mg+=g.cnt;});
+ for(let i=0;i<sp;i++)o.push({t:'split'});for(let i=0;i<mg;i++)o.push({t:'merge'});o.push({t:'stor'});return o}
+function autoBuild(){if(calcOpts().lay=='dir')return autoBuildDirect();
+ const item=$('ci').value,rate=+$('cr').value,o=calcOpts();if(!(rate>0))return;
+ const P=chainPlan(item,rate,o),{G,hand}=chainGroups(P,o),outOf=g=>g.raw?[g.r]:Object.keys(prodOf).filter(it=>prodOf[it]==g.r);
+ const stages=G.slice().sort((a,b)=>b.d-a.d);
+ const bx=S.n.length?Math.max(...S.n.map(n=>n.x))+400:Math.round(((40-V.x)/V.z)/20)*20,by0=S.n.length?Math.min(...S.n.map(n=>n.y)):Math.round(((40-V.y)/V.z)/20)*20;
+ const nodes=[],e0=S.e.length,g20=v=>Math.round(v/20)*20;
+ const N_=(t,r,x,y,ex)=>{const n={id:S.id++,t,r:r||defR(t),x:g20(x),y:g20(y),c:100,m:1,u:1,...(ex||{})};S.n.push(n);nodes.push(n);return n};
+ const C=(a,b,ap,bp,wy)=>{if(connect(a.id,b.id,ap,bp,1)&&wy!=null)S.e[S.e.length-1].wy=wy};
+ // lanes for the belt bus along the top: one lane per item, reused where they don't overlap
+ const its=[];stages.forEach(g=>{if(!g.raw)Object.keys(R[g.r][3]).forEach(k=>{if(!its.includes(k))its.push(k)})});
+ let X=bx;
+ // a stage = vertical columns left→right: splitter column per input, machines, merger column
+ stages.forEach(g=>{const ins_=g.raw?[]:Object.keys(R[g.r][3]),ni=ins_.length,pitch=Math.max(140,70*(ni-1)+80),mx=X+100*ni;
+  g.x0=X;g.nodes=[];g.lines={};
+  for(let i=0;i<g.cnt;i++)g.nodes.push({y:i*pitch,ex:{c:g.c,m:g.t=='miner'?o.mk:1,u:g.u||1,s:g.sp[i]||0}});
+  g.place=by=>{g.nodes=g.nodes.map(q=>N_(g.t,g.r,mx,by+q.y,q.ex));
+   ins_.forEach((k,j)=>{g.lines[k]=g.nodes.map(m=>{const s=N_('split',null,mx-100*(j+1),m.y+70*j,{o:1});C(s,m,'r','l');return s});
+    for(let i=0;i+1<g.lines[k].length;i++)C(g.lines[k][i],g.lines[k][i+1],'b','t')});
+   const M=g.nodes.map(m=>{const q=N_('merge',null,mx+100,m.y,{o:3});C(m,q,'r','l');return q});
+   for(let i=M.length-1;i>0;i--)C(M[i],M[i-1],'t','b');g.out=M[0]};
+  g.mx=mx+100;X=mx+100+180});
+ // bus spans and lanes
+ const spans=[];its.forEach(k=>{const pg=stages.find(g=>outOf(g).includes(k)),cs=stages.filter(g=>!g.raw&&R[g.r][3][k]);if(pg&&cs.length)spans.push({k,pg,cs,a:pg.mx,b:Math.max(...cs.map(g=>g.x0+100*Object.keys(R[g.r][3]).indexOf(k)))})});
+ const fin=stages.find(g=>!g.raw&&g.d==0);if(fin)spans.push({k:'#out',pg:fin,cs:[],a:fin.mx,b:fin.mx+160});
+ spans.sort((p,q)=>p.a-q.a);const laneEnd=[];spans.forEach(s=>{let l=laneEnd.findIndex(e=>e<s.a-60);if(l<0){l=laneEnd.length;laneEnd.push(0)}laneEnd[l]=s.b;s.lane=l});
+ const by=by0+80+90*laneEnd.length,laneY=l=>by-80-90*l;
+ stages.forEach(g=>g.place(by));
+ spans.forEach(s=>{const y=laneY(s.lane),P_=s.pg.out;
+  if(s.k=='#out'){const st=N_('stor',null,P_.x+160,y-30);C(P_,st,'t','l');return}
+  const tops=s.cs.map(g=>g.lines[s.k][0]);
+  if(tops.length==1){C(P_,tops[0],'t','t',y);return}
+  let prev=[P_,'t'];
+  tops.forEach((T,i)=>{if(i==tops.length-1){C(prev[0],T,prev[1],'t');return}
+   const Bs=N_('split',null,T.x,y-30);C(prev[0],Bs,prev[1],'l');C(Bs,T,'b','t');prev=[Bs,'r']})});
+ const ne=S.e.slice(e0);ne.forEach(e=>e.t=6);for(let it=0;it<20;it++){flows();let ch=0;ne.forEach(e=>{const t=fit(e);if(t!=e.t){e.t=t;ch=1}});if(!ch)break}
+ ms=new Set(nodes.map(n=>n.id));mse=new Set(ne);sel=nodes[nodes.length-1]||null;selE=null;upd();fitView();
+ const nm=nodes.filter(n=>!PASS(n.t)).length;
+ $('cg').onclick();$('co').insertAdjacentHTML('afterbegin',`<div class="ok" style="margin-bottom:6px">${tr('built_m',nm,nodes.filter(n=>n.t=='split').length,nodes.filter(n=>n.t=='merge').length,ne.length)}</div>`+(hand.length?`<div class="bad" style="margin-bottom:6px">${tr('hand_note',hand.map(([k,q])=>fmt(q)+'/min '+I[k]).join(', '))}</div>`:''))}
+$('cb').onclick=autoBuild;
+$('cpu').onchange=()=>{PU0=+$('cpu').value;try{localStorage.setItem('sfp_pu',PU0)}catch(e){}if(calcShown&&!$('ta'))$('cg').onclick()};
+// ui
+$('pal').onclick=e=>{const b=e.target.closest('.pb');if(b)add(b.dataset.t)};
+$('bt').innerHTML=BELT.map((c,i)=>`<option value="${i+1}">Mk.${i+1} · ${c}/min</option>`);
+$('tS').onclick=()=>{tool='S';con=null;$('tS').className='on';$('tC').className=''};
+$('tC').onclick=()=>{tool='C';$('tC').className='on';$('tS').className=''};
+function del(){const ids=new Set(SS().map(n=>n.id));S.e=S.e.filter(e=>!ids.has(e.a)&&!ids.has(e.b)&&!mse.has(e)&&e!==selE);S.n=S.n.filter(n=>!ids.has(n.id));sel=selE=null;ms=new Set();mse=new Set();upd()}
+$('del').onclick=del;window.onkeydown=e=>{if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const k=e.key.toLowerCase();
+ if(k==' '){e.preventDefault();spaceDown=true;cv.style.cursor='grab';return}
+ if(e.ctrlKey||e.metaKey){if(k=='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(k=='y'){e.preventDefault();redo()}else if(k=='d'){e.preventDefault();dup()}
+  else if(k=='a'){e.preventDefault();ms=new Set(S.n.map(n=>n.id));mse=new Set(S.e);sel=S.n[S.n.length-1]||null;selE=null;panel();draw()}
+  else if(k=='c'){const ns=SS();if(ns.length)clip={n:JSON.parse(JSON.stringify(ns)),e:S.e.filter(e=>ms.has(e.a)&&ms.has(e.b)).map(e=>({a:e.a,b:e.b,ap:e.ap,bp:e.bp,t:e.t,wy:e.wy})),k:0}}
+  else if(k=='v'&&clip){e.preventDefault();clip.k++;place(clip.n,clip.e,40*clip.k)}return}
+ if(k=='delete'||k=='backspace')del();else if(k=='f')fitView();else if(k=='c')$('tC').click();else if(k=='v')$('tS').click();
+ else if(k=='escape'){$('tS').click();ms=new Set();mse=new Set();sel=selE=null;closeRad();panel();draw()}
+ else if(k.startsWith('arrow')){const d=e.shiftKey?100:20,ns=SS();if(ns.length){e.preventDefault();ns.forEach(q=>{if(k=='arrowleft')q.x-=d;if(k=='arrowright')q.x+=d;if(k=='arrowup')q.y-=d;if(k=='arrowdown')q.y+=d});upd()}}};
+window.onkeyup=e=>{if(e.key==' '){spaceDown=false;cv.style.cursor=''}};
+$('del').onclick=del;
+$('clr').onclick=()=>{if($('clr').dataset.s){S.n=[];S.e=[];sel=selE=null;ms=new Set();mse=new Set();$('clr').textContent=tr('clear');delete $('clr').dataset.s;upd()}else{$('clr').dataset.s=1;$('clr').textContent=tr('sure');setTimeout(()=>{$('clr').textContent=tr('clear');delete $('clr').dataset.s},2500)}};
+$('ex').onclick=()=>{const t=JSON.stringify({n:S.n,e:S.e.map(e=>({a:e.a,b:e.b,ap:e.ap,bp:e.bp,t:e.t,wy:e.wy})),id:S.id});$('co').innerHTML='<textarea id="ta" style="width:100%;height:90px">'+t+'</textarea><div class="mu">'+tr('exp_note')+'</div>'};
+$('im').onclick=()=>{$('co').innerHTML='<textarea id="ta" style="width:100%;height:90px" placeholder="'+tr('imp_ph')+'"></textarea><button id="go">'+tr('load')+'</button>';$('go').onclick=()=>{try{const d=JSON.parse($('ta').value);S={n:d.n,e:d.e,id:d.id};mig();sel=selE=null;ms=new Set();mse=new Set();upd();$('co').innerHTML=''}catch(e){$('co').textContent=tr('bad_json')}}};
+S.e=S.e||[];S.n=S.n||[];mig();
+window.onresize=draw;applyLang();upd();
+</script></body></html>
